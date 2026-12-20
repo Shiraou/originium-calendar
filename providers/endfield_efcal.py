@@ -89,9 +89,10 @@ class EndfieldEfCalProvider(CalendarProvider):
                 stats["startUnknown"] += 1
 
             notes = []
-            parent = raw.get("overlayFor")
-            if parent and titles.get(str(parent)):
-                notes.append(f"{titles[str(parent)]} 的内容更新")
+            parent_id = raw.get("overlayFor")
+            parent_title = titles.get(str(parent_id)) if parent_id else ""
+            if parent_title:
+                notes.append(f"{parent_title} 的内容更新")
             if raw.get("startUnknown"):
                 notes.append(raw.get("startLabel") or "开始时间待官方公布")
             if not notes and (raw.get("sourceNote") or raw.get("description")):
@@ -109,6 +110,7 @@ class EndfieldEfCalProvider(CalendarProvider):
                 note="；".join(notes),
                 url=raw.get("image") or "",
                 observe=["start"] if point else None,
+                parent=parent_title,
             ))
             stats["ok"] += 1
             if permanent:

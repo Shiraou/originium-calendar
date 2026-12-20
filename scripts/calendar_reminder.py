@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-游戏日历提醒器（通用）
-=====================
+ORIGINIUM CALENDAR 活动日历提醒器（通用）
+==========================================
 
 从已接入的游戏日历数据源读取活动/事件的开始与结束时间，按观测点生成提醒。
 观测点默认：开始前 1 天 / 开始当天 / 结束前 2 天 / 结束前 1 天 / 结束当天。
@@ -460,7 +460,7 @@ def collect_due(events: list[dict], today: dt.date, cfg: dict, state: dict):
 # ---------------------------------------------------------------- 渲染 / 投递
 
 def render_markdown(due, today, metas, degraded) -> str:
-    lines = [f"# 游戏日历提醒 · {today.isoformat()}", ""]
+    lines = [f"# ORIGINIUM CALENDAR · {today.isoformat()}", ""]
     for d in degraded:
         lines += [f"> ⚠️ **降级**：{d}", ""]
     if not due:
@@ -749,7 +749,7 @@ def main() -> int:
         sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     except Exception:  # noqa: BLE001
         pass
-    p = argparse.ArgumentParser(description="游戏日历提醒器（通用）")
+    p = argparse.ArgumentParser(description="ORIGINIUM CALENDAR 活动日历提醒器（通用）")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("run", "fetch", "list", "plan", "prune", "providers"):
         s = sub.add_parser(name)

@@ -1,6 +1,6 @@
 /config.json
 /data/
-/web/timeline.html
+/web/originium-calendar.html
 *.bak*
 *.tmp
 __pycache__/

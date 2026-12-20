@@ -57,6 +57,7 @@ const catIcon = (label) => {
 };
 
 /* ============ 数据预处理 ============ */
+/* 常驻（长期开放）也纳入排期：更新节点要挂在原活动正下方，父活动不能缺位 */
 const EVENTS = DATA.events.map((e) => {
   const s = parseDate(e.start);
   const en = parseDate(e.end);
@@ -65,100 +66,175 @@ const EVENTS = DATA.events.map((e) => {
   else if (s && NOW < s) { kind = 'open'; status = 'upcoming'; }
   else { kind = 'permanent'; status = 'permanent'; }
   return Object.assign({}, e, { s, e: en, kind, status });
-}).filter((e) => e.kind !== 'permanent' && e.s)
+}).filter((e) => e.s)
   .map((e, i) => Object.assign(e, { idx: i }));
 const TOTAL = EVENTS.length;
 
-/* ============ 活动 / 更新节点 / 同系列识别（按名称） ============ */
-const PHASE_SUFFIX_RE = /第[0-9一二三四五六七八九十百千]+(?:期|阶段)$/;
-const PHASE_HEAD_RE = /^第[0-9一二三四五六七八九十百千]+(?:期|阶段)/;
+/* ============ 更新节点识别与归属 ============
+   规则见 docs/design.md「排期整理规范」：
+   1. 数据源标 category=update，或标题以「内容更新 / 关卡更新 / 更新 / 兑换截止 / 维护 / 修复 / 调整 / 截止」收尾，
+      或标题是「原活动简称·阶段名」→ 列为更新节点候选；
+   2. 复刻 / 返场 / 下半 / 上半 等重新开档的独立排期不算更新节点（它们归入同系列行）；
+   3. 父活动优先级：结构化 parent 字段 / 备注里的「X 的内容更新」「X 的分段」
+      → 去掉更新标记后的主体同名或同核心名 → 主体各段都出现在候选标题里
+      → 主体与候选标题互相包含（≥4 字）。
+      候选须同游戏、非更新节点、时间窗相容（限时活动：更新时刻落在活动起止 ±2 天内；
+      常驻 / 长期：不早于活动开始），同分取时间最近、开始更晚的。
+   4. 挂上后改标「更新」并记 updateOf；串行 / 并行都渲染在父活动正下方子行。 */
+const UPDATE_RUN_RE = /(?:复刻|返场|下半|上半|重制|重开|新篇|序章)$/;
+const UPDATE_TAIL_RE = /^(.*?)((?:内容|关卡|活动|版本|系统)?更新|兑换截止|兑换关闭|维护|修复|调整|截止)$/;
 function titleNorm(s) {
   return String(s || '').toLowerCase()
     .replace(/[「」『』【】《》〈〉“”"'‘’\s]/g, '')
     .replace(/[!！?？、，,。.:：;；·•・\-—–_/\\|]/g, '');
 }
 function titleCore(s) {
-  return titleNorm(s).replace(/^(?:sidestory|story|活动|复刻)+/, '');
+  return titleNorm(s).replace(/^(?:sidestory|story|微型故事集|故事集|限时活动|联动|合作|活动|复刻)+/, '');
 }
-function hasChildSep(title, core) {
-  const raw = String(title || '').toLowerCase().replace(/[「」『』【】《》〈〉“”"'‘’\s]/g, '');
-  let i = 0, pos = 0;
-  for (; pos < raw.length && i < core.length; pos++) {
-    if (raw[pos] === core[i]) i++;
+function updateSubjectOf(title) {
+  const raw = String(title || '').trim();
+  if (!raw || UPDATE_RUN_RE.test(raw)) return '';
+  const m = raw.match(UPDATE_TAIL_RE);
+  if (!m) return '';
+  const base = m[1].trim()
+    .replace(/(?:活动|内容|关卡|版本|系统)$/, '')
+    .replace(/[\s·•・\-—–:：]+$/, '')
+    .trim();
+  return base;
+}
+function segmentSubjectOf(title) {
+  const raw = String(title || '').trim();
+  if (!raw || UPDATE_RUN_RE.test(raw) || UPDATE_TAIL_RE.test(raw)) return '';
+  const m = raw.match(/^(.+?)[·•・]([^·•・]+)$/);
+  if (!m) return '';
+  const base = m[1].trim();
+  if (!base || /^[「『【“《]/.test(base)) return '';
+  return base;
+}
+function nameParts(base) {
+  return String(base || '').split(/[·•・：:]/)
+    .map((p) => titleNorm(p).replace(/^(?:sidestory|story)/, ''))
+    .filter((p) => p.length >= 2);
+}
+function parentMatchScore(base, p) {
+  const b = titleNorm(base), bc = titleCore(base);
+  if (b.length < 2) return 0;
+  const pc = titleNorm(p.title), pcore = titleCore(p.title);
+  if (b === pc || b === pcore || bc === pc || bc === pcore) return 400 + Math.max(b.length, bc.length);
+  const parts = nameParts(base);
+  if (parts.length >= 2 && parts.every((x) => pc.includes(x) || pcore.includes(x))) {
+    return 250 + parts.reduce((n, x) => n + x.length, 0) + (pc.includes(b) || pcore.includes(bc) ? 30 : 0);
   }
-  if (i < core.length) return false;
-  return /[·•・\-—–:：/|]/.test(raw[pos] || '');
+  if (b.length >= 4 && (pc.includes(b) || pcore.includes(b))) return 120 + b.length * 2;
+  if (bc.length >= 4 && (pc.includes(bc) || pcore.includes(bc))) return 115 + bc.length * 2;
+  if (pcore.length >= 4 && (b.includes(pcore) || bc.includes(pcore))) return 100 + pcore.length * 2;
+  if (pc.length >= 4 && (b.includes(pc) || bc.includes(pc))) return 95 + pc.length * 2;
+  return 0;
 }
-function seriesToken(title) {
-  let t = titleNorm(title).replace(/^(?:sidestory|story)/, '');
-  t = t.replace(PHASE_SUFFIX_RE, '').replace(/复刻$/, '');
-  return t || titleNorm(title);
+function parentTimeGapDays(c, p) {
+  const t = c.s.getTime(), ps = p.s.getTime();
+  if (p.e) {
+    const pe = p.e.getTime();
+    if (t < ps) return (ps - t) / DAY;
+    if (t > pe) return (t - pe) / DAY;
+    return 0;
+  }
+  return t < ps ? (ps - t) / DAY : 0;
 }
-function commonPrefixLen(a, b) {
-  let i = 0;
-  while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  return i;
-}
-function commonSuffixLen(a, b) {
-  let i = 0;
-  while (i < a.length && i < b.length && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
-  return i;
+function findUpdateParent(c, base, mode, pool) {
+  const sameGame = pool.filter((p) => p !== c && p.game === c.game);
+  const hints = [];
+  if (c.parent) hints.push(String(c.parent));
+  const note = String(c.note || '');
+  let m = note.match(/^(.+?)\s*的内容更新(?:\s*[；;].*)?$/);
+  if (m) hints.push(m[1]);
+  m = note.match(/^(.+?)\s*的分段(?:\s*[；;].*)?$/);
+  if (m) hints.push(m[1]);
+  for (const h of hints) {
+    const hn = titleNorm(h), hc = titleCore(h);
+    const cands = sameGame.filter((p) => {
+      const kn = titleNorm(p.title), kc = titleCore(p.title);
+      return kn === hn || kc === hn || kn === hc || kc === hc;
+    }).filter((p) => (mode === 'segment'
+      ? (!!p.e && p.s.getTime() <= c.s.getTime() && c.s.getTime() <= p.e.getTime())
+      : parentTimeGapDays(c, p) <= 2));
+    if (cands.length) {
+      cands.sort((a, b) => (parentTimeGapDays(c, a) - parentTimeGapDays(c, b)) || (b.s - a.s));
+      return cands[0];
+    }
+  }
+  if (!base) return null;
+  if (mode === 'segment') {
+    const sn = titleNorm(base);
+    if (sn.length < 2) return null;
+    const cands = sameGame.filter((p) => {
+      const kn = titleNorm(p.title), kc = titleCore(p.title);
+      return (kn === sn || kc === sn) && !!p.e
+        && p.s.getTime() <= c.s.getTime() && c.s.getTime() <= p.e.getTime();
+    });
+    cands.sort((a, b) => b.s - a.s);
+    return cands[0] || null;
+  }
+  let best = null, bestScore = 0, bestGap = Infinity;
+  for (const p of sameGame) {
+    const sc = parentMatchScore(base, p);
+    if (sc < 100) continue;
+    const gap = parentTimeGapDays(c, p);
+    if (p.e ? gap > 2 : gap > 1) continue;
+    if (sc > bestScore || (sc === bestScore && (gap < bestGap || (gap === bestGap && p.s > best.s)))) {
+      best = p; bestScore = sc; bestGap = gap;
+    }
+  }
+  return best;
 }
 function markUpdateNodes() {
-  const byGame = new Map();
+  const sureNode = new Set();
+  EVENTS.forEach((e) => { if (e.category === 'update' || updateSubjectOf(e.title)) sureNode.add(e.id); });
+  const pool = EVENTS.filter((e) => !sureNode.has(e.id));
   EVENTS.forEach((e) => {
-    if (!byGame.has(e.game)) byGame.set(e.game, []);
-    byGame.get(e.game).push(e);
-  });
-  byGame.forEach((evs) => {
-    const parents = evs.filter((e) => catOf(e) !== '更新')
-      .map((e) => ({ e, core: titleCore(e.title) }))
-      .filter((x) => x.core.length >= 2)
-      .sort((a, b) => b.core.length - a.core.length);
-    evs.forEach((c) => {
-      const cn = titleNorm(c.title);
-      const isUpdCat = catOf(c) === '更新';
-      for (const x of parents) {
-        if (x.e === c || cn.length <= x.core.length || !cn.startsWith(x.core)) continue;
-        const rest = cn.slice(x.core.length);
-        let child = isUpdCat;
-        if (!child) {
-          if (/^(?:(?:内容)?更新|维护|修复|调整|新增|兑换截止|截止|开启|关闭)/.test(rest)) child = true;
-          else if (PHASE_HEAD_RE.test(rest) || /^复刻/.test(rest)) child = false;
-          else if (hasChildSep(c.title, x.core)) child = true;
-        }
-        if (!child) continue;
-        c.updateOf = x.e.id;
-        c.catLabel = '更新';
-        break;
-      }
-    });
+    let base = '', mode = '';
+    if (e.category === 'update') mode = 'subject';
+    base = updateSubjectOf(e.title);
+    if (base) mode = 'subject';
+    else if (!mode) {
+      base = segmentSubjectOf(e.title);
+      if (base) mode = 'segment';
+    }
+    if (!mode) return;
+    const parent = findUpdateParent(e, base, mode, pool);
+    if (!parent) {
+      if (e.category === 'update') e.catLabel = '更新';
+      return;
+    }
+    e.updateOf = parent.id;
+    e.catLabel = '更新';
   });
 }
+
+/* 系列名（同类项目归纳）：
+   有引号段取首个引号内容并截到内部 ·/： 前的变体主名，否则取开头到第一个分隔符（# ： · － 空格等）的主名；
+   先去掉 SideStory / 故事集 / 限时活动 / 联动 等修饰前缀。
+   同游戏 + 同类型 + 同系列键归为一组，串行模式里按时间非重叠贪心排道，首尾相接排同一行。 */
+function seriesKeyOf(title) {
+  let t = String(title || '').trim();
+  t = t.replace(/^(?:(?:SideStory|故事集|微型故事集|限时活动|联动|合作)\s*[:：\-]?\s*)+/i, '');
+  let name = '';
+  const q = t.match(/^[「『【“]([^」』】”]+)[」』】”]/);
+  if (q) {
+    name = q[1].split(/[·•・：:－\-—–]/)[0];
+  } else if (t.startsWith('《')) {
+    const work = t.match(/^《([^》]+)》/);
+    name = work ? work[1] : t;
+  } else {
+    const lead = t.match(/^[^#：:·•・\-—–－（(\s「『【“《]+/);
+    name = lead ? lead[0] : t;
+  }
+  let key = titleNorm(name);
+  if (key.length < 2) key = titleNorm(t);
+  return key || titleNorm(String(title || ''));
+}
 function assignSeriesKeys() {
-  const groups = new Map();
-  EVENTS.forEach((e) => {
-    if (catOf(e) === '更新') return;
-    const k = e.game + '|' + catOf(e);
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k).push(e);
-  });
-  groups.forEach((evs) => {
-    const tokens = evs.map((e) => seriesToken(e.title));
-    const par = tokens.map((_, i) => i);
-    const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
-    for (let i = 0; i < evs.length; i++) {
-      for (let j = i + 1; j < evs.length; j++) {
-        const a = tokens[i], b = tokens[j];
-        if (!a || !b) continue;
-        if (a === b || commonPrefixLen(a, b) >= 4 || commonSuffixLen(a, b) >= 4) {
-          const ra = find(i), rb = find(j);
-          if (ra !== rb) par[rb] = ra;
-        }
-      }
-    }
-    evs.forEach((e, i) => { e.seriesKey = tokens[find(i)] || titleNorm(e.title); });
-  });
+  EVENTS.forEach((e) => { e.seriesKey = seriesKeyOf(e.title); });
 }
 markUpdateNodes();
 assignSeriesKeys();
@@ -169,7 +245,7 @@ const CAT_LABELS = Array.from(new Set(EVENTS.map(catOf))).sort((a, b) => {
   return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b, 'zh');
 });
 
-const state = { game:'all', cat:'all', status:'all', q:'', view:'serial', radarIds:null };
+const state = { game:'all', cat:'all', status:'all', q:'', view:'serial' };
 let lastFocus = null;
 
 /* ============ 文案 ============ */
@@ -227,9 +303,9 @@ function matchQ(e) {
 }
 const inScope = (e) => (state.game === 'all' || e.game === state.game) && (state.cat === 'all' || catOf(e) === state.cat);
 function visibleTimed() {
-  return EVENTS.filter((e) => inScope(e) && (!state.radarIds || state.radarIds.has(e.idx)) && (state.status === 'all' || e.status === state.status) && matchQ(e));
+  return EVENTS.filter((e) => inScope(e) && (state.status === 'all' || e.status === state.status) && matchQ(e));
 }
-const hasFilter = () => !!state.radarIds || state.game !== 'all' || state.cat !== 'all' || state.status !== 'all' || state.q.trim() !== '';
+const hasFilter = () => state.game !== 'all' || state.cat !== 'all' || state.status !== 'all' || state.q.trim() !== '';
 
 function updateHierarchy(list) {
   const visibleIds = new Set(list.map((e) => e.id));
@@ -298,8 +374,8 @@ function freshness() {
 let statsRolled = false;
 function renderHero() {
   const names = DATA.games.map((g) => g.short || g.name).join(' / ');
-  document.title = `源石历 · ${names}`;
-  $('#pageTitle').innerHTML = `<span class="br">[</span>源石历<span class="br">]</span><span class="h1-tag">活动日历</span>`;
+  document.title = `ORIGINIUM CALENDAR · ${names}`;
+  $('#pageTitle').innerHTML = `<span class="h1-name"><span class="br">[</span>ORIGINIUM CALENDAR<span class="br">]</span></span><span class="h1-tag">活动日历</span>`;
   $('#heroRev').textContent = `REV ${gameYear(NOW)}.${pad(gameMonth(NOW) + 1)}`;
   $('#subtitle').innerHTML =
     `<span class="today-chip">今天 <b>${fmtMD(NOW)}</b> ${WEEK[gameDayOfWeek(NOW)]}</span>` +
@@ -313,12 +389,13 @@ function renderHero() {
 }
 function renderStats() {
   const scope = EVENTS.filter(inScope);
-  const counts = { ongoing:0, upcoming:0, ended:0 };
+  const counts = { ongoing:0, upcoming:0, ended:0, permanent:0 };
   scope.forEach((e) => { counts[e.status] = (counts[e.status] || 0) + 1; });
   const defs = [
     { label:'全部排期', n: scope.length, key:true },
     { label:'进行中', n: counts.ongoing },
     { label:'即将开始', n: counts.upcoming },
+    { label:'常驻', n: counts.permanent },
     { label:'已结束', n: counts.ended }
   ];
   const first = !statsRolled;
@@ -351,11 +428,11 @@ function renderControls() {
     `<button class="chip ${state.cat === 'all' ? 'active' : ''}" data-cat="all" type="button">全部</button>` +
     cats.map((c) => `<button class="chip cat-${catKey(c)} ${state.cat === c ? 'active' : ''}" data-cat="${esc(c)}" type="button" title="${esc(c)}">${catIcon(c)}${esc(c)} <span class="cnt">${catCount[c]}</span></button>`).join('');
 
-  const stCount = { ongoing:0, upcoming:0, ended:0 };
+  const stCount = { ongoing:0, upcoming:0, ended:0, permanent:0 };
   scope.forEach((e) => { stCount[e.status] = (stCount[e.status] || 0) + 1; });
   $('#statusChips').innerHTML = `<span class="chip-label">// 状态</span>` +
     `<button class="chip ${state.status === 'all' ? 'active' : ''}" data-st="all" type="button">全部</button>` +
-    ['ongoing','upcoming','ended'].map((k) =>
+    ['ongoing','upcoming','permanent','ended'].map((k) =>
       `<button class="chip ${state.status === k ? 'active' : ''}" data-st="${k}" type="button">${STATUS_TEXT[k]} <span class="cnt">${stCount[k]}</span></button>`).join('');
 
   $$('#viewSeg .seg-btn').forEach((b) => {
@@ -423,7 +500,7 @@ function renderRadar() {
       </button>`;
     }).join('');
     const more = items.length > 5
-      ? `<button class="rd-more" type="button" data-more="${items.map((it) => it.e.idx).join(',')}">查看全部 ${items.length} 项<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M5 5l14 14M19 7v12H7"/></svg></button>`
+      ? `<button class="rd-more" type="button">查看全部 ${items.length} 项<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M5 5l14 14M19 7v12H7"/></svg></button>`
       : '';
     return `<div class="rd-col">${head}<div class="rd-list">${rows}</div>${more}</div>`;
   };
@@ -585,7 +662,8 @@ function timelineViewRange() {
 const eventInRange = (e, t0, t1) => {
   const s = e.s.getTime();
   if (s > t1) return false;
-  if (!e.e) return true;
+  // 常驻活动按开始时刻的时间节点展示：起点滑出视野即隐藏，不再横贯整段时间轴
+  if (!e.e) return e.kind === 'permanent' ? s >= t0 : true;
   return e.e.getTime() >= t0;
 };
 
@@ -698,10 +776,11 @@ function paintGantt(visList, G, V, t0, t1) {
       const isSub = attachedIds.has(e.id);
       const key = catKey(catOf(e));
       const sT = e.s.getTime();
-      const eT = e.e ? e.e.getTime() : veMs;
+      const eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
       const clipped = sT < t0 - 1;
       let left = (sT - vsMs) / DAY * dw;
       let width = (eT - sT) / DAY * dw;
+      // 常驻和已结束的零时长条目一样，只占开始时刻的一个时间节点
       if (e.kind === 'open') {
         width = Math.max(14, (veMs - sT) / DAY * dw - 6);
       } else if (width < 10) {
@@ -711,7 +790,7 @@ function paintGantt(visList, G, V, t0, t1) {
       let txt = '';
       if (width >= 86 && e.status !== 'ended') txt = relLabel(e);
       else if (width >= 130 && e.status === 'ended') txt = '已结束';
-      const tail = e.e ? `${fmtMDHM(e.e)} 截止` : '长期开放';
+      const tail = e.e ? `${fmtMDHM(e.e)} 截止` : (e.status === 'permanent' ? `${fmtMDHM(e.s)} 起` : '长期开放');
       let progW = null;
       if (e.status === 'ongoing' && e.e) {
         progW = Math.max(0, Math.min(width, todayX - left));
@@ -720,7 +799,7 @@ function paintGantt(visList, G, V, t0, t1) {
       h += `<div class="g-row g-item cat-${key} st-${e.status}${isSub ? ' g-sub' : ''}" data-i="${e.idx}" tabindex="0" role="button" aria-label="${esc(eventAccessibleName(e))}">
         <div class="g-label">
           <div class="r-head"><span class="r-ico">${catIcon(catOf(e))}</span><span class="r-title"><span class="r-txt" title="${esc(e.title)}">${isSub ? '<span class="r-branch">↳</span>' : ''}${esc(e.title)}</span></span></div>
-          <div class="r-meta"><span class="m-rel">${esc(relLabel(e))}</span><span class="sep">·</span><span>${esc(catOf(e))}</span><span class="sep">·</span><span class="num">${tail}</span></div>
+          <div class="r-meta"><span class="m-rel">${esc(relLabel(e))}</span><span class="sep">·</span><span>${esc(catOf(e))}</span>${tail ? `<span class="sep">·</span><span class="num">${tail}</span>` : ''}</div>
         </div>
         <div class="g-track" style="width:${W}px">
           <div class="bar cat-${key} state-${e.status} kind-${e.kind}${clipped ? ' clip-left' : ''}${urgent ? ' urgent' : ''}" data-i="${e.idx}"
@@ -742,12 +821,13 @@ function paintSerial(visList, G, V, t0, t1) {
 
   const barOf = (e) => {
     const sT = e.s.getTime();
-    const eT = e.e ? e.e.getTime() : veMs;
+    const eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
     const clipped = sT < t0 - 1;
     const zero = !!e.e && eT <= sT;
     let left = (sT - vsMs) / DAY * dw;
     let width = (eT - sT) / DAY * dw;
-    const pointLike = zero || (e.kind === 'timed' && !clipped && width < 44);
+    // 常驻活动与零时长更新节点采用同一套时间节点式展示（菱形节点 + 说明标签）
+    const pointLike = zero || e.kind === 'permanent' || (e.kind === 'timed' && !clipped && width < 44);
     if (e.kind === 'open') {
       width = Math.max(14, (veMs - sT) / DAY * dw - 6);
     } else if (width < 10 && !pointLike) {
@@ -757,11 +837,11 @@ function paintSerial(visList, G, V, t0, t1) {
     const urgent = isUrgent(e);
     const cat = catOf(e);
     const key = catKey(cat);
-    const cls = `sr-bar cat-${key} state-${e.status}${e.kind === 'open' ? ' kind-open' : ''}${clipped ? ' clip-left' : ''}${urgent ? ' urgent' : ''}`;
+    const cls = `sr-bar cat-${key} state-${e.status} kind-${e.kind}${clipped ? ' clip-left' : ''}${urgent ? ' urgent' : ''}`;
     if (pointLike) {
       const cx = left + Math.max(0, width) / 2;
       const zLeft = Math.max(0, Math.min(W - 10, cx - 5));
-      const when = zero ? fmtMDHM(e.s) : `${fmtMDHM(e.s)} → ${fmtMDHM(e.e)}`;
+      const when = zero ? fmtMDHM(e.s) : (e.kind === 'permanent' ? `${fmtMDHM(e.s)} 起` : `${fmtMDHM(e.s)} → ${fmtMDHM(e.e)}`);
       return `<div class="${cls} sr-point" data-i="${e.idx}" tabindex="0" role="button" aria-label="${esc(eventAccessibleName(e))}" style="left:${zLeft.toFixed(1)}px;width:10px">
         <i class="sr-dot"></i>
         <div class="sr-note">
@@ -866,6 +946,9 @@ function srTextW(text, weight, size) {
 /* px0 / px1：当前视野在轨道里的左右边界，用来决定瞬时节点说明朝左还是朝右 */
 function layoutSerialBars(gantt, px0, px1) {
   $$('.sr-lane', gantt).forEach((row) => {
+    const bars = $$('.sr-bar:not(.sr-point)', row).map((b) => ({
+      b, l: parseFloat(b.style.left) || 0, w: parseFloat(b.style.width) || 0
+    }));
     const points = $$('.sr-bar.sr-point', row);
     if (points.length) {
       const info = points.map((b) => {
@@ -877,17 +960,22 @@ function layoutSerialBars(gantt, px0, px1) {
         const nextX = i < info.length - 1 ? info[i + 1].x : px1;
         const freeL = p.x - prevX, freeR = nextX - p.x;
         const need = p.w + 16;
+        const fitR = freeR >= need, fitL = freeL >= need;
+        // 同一行若混排条与时间节点，标签不能压到条上
+        const zoneL = p.x - 10 - p.w - 8, zoneR = p.x + 10 + p.w + 8;
+        const hitR = bars.some((x) => p.x + 10 < x.l + x.w && zoneR > x.l);
+        const hitL = bars.some((x) => zoneL < x.l + x.w && p.x - 10 > x.l);
         let leftSide;
-        if (freeR >= need) leftSide = false;
-        else if (freeL >= need) leftSide = true;
+        if (!hitR && fitR) leftSide = false;
+        else if (!hitL && fitL) leftSide = true;
+        else if (!hitR && !hitL) leftSide = freeL > freeR;
+        else if (!hitR) leftSide = false;
+        else if (!hitL) leftSide = true;
         else leftSide = freeL > freeR;
         p.b.classList.toggle('sr-left', leftSide);
       });
     }
 
-    const bars = $$('.sr-bar:not(.sr-point)', row).map((b) => ({
-      b, l: parseFloat(b.style.left) || 0, w: parseFloat(b.style.width) || 0
-    }));
     if (!bars.length) return;
     const TIERS = ['sr-c1', 'sr-c2', 'sr-c3', 'sr-c4', 'sr-c5'];
     bars.forEach((x) => {
@@ -921,6 +1009,7 @@ function renderList(list, hiddenMore) {
   const groups = [
     { key:'ongoing', title:'进行中', note:'按截止时间由近到远', rows: list.filter((e) => e.status === 'ongoing').sort(byEnd) },
     { key:'upcoming', title:'即将开始', note:'按开始时间由近到远', rows: list.filter((e) => e.status === 'upcoming').sort((a, b) => a.s - b.s) },
+    { key:'permanent', title:'常驻', note:'长期开放，没有固定截止时间', rows: list.filter((e) => e.status === 'permanent').sort((a, b) => b.s - a.s) },
     { key:'ended', title:'已结束', note:'最近结束的在前', rows: list.filter((e) => e.status === 'ended').sort((a, b) => ((b.e || b.s) - (a.e || a.s))) }
   ].filter((g) => g.rows.length);
 
@@ -936,7 +1025,9 @@ function renderList(list, hiddenMore) {
 function listItemHtml(e) {
   const range = e.kind === 'open'
     ? `${fmtFull(e.s)} 起 · 长期`
-    : (e.e ? `${fmtFull(e.s)} → ${fmtFull(e.e)}` : `${fmtFull(e.s)} 起`);
+    : e.kind === 'permanent'
+      ? `${fmtFull(e.s)} 起 · 常驻`
+      : (e.e ? `${fmtFull(e.s)} → ${fmtFull(e.e)}` : `${fmtFull(e.s)} 起`);
   const p = e.status === 'ongoing' ? progressOf(e) : null;
   const key = catKey(catOf(e));
   const urgent = isUrgent(e);
@@ -1192,7 +1283,7 @@ $('#viewSeg').addEventListener('click', (evt) => {
   renderControls();
 });
 function resetFilters() {
-  state.game = 'all'; state.cat = 'all'; state.status = 'all'; state.q = ''; state.radarIds = null;
+  state.game = 'all'; state.cat = 'all'; state.status = 'all'; state.q = '';
   $('#searchInput').value = '';
   renderAll();
 }
@@ -1209,8 +1300,8 @@ $('#searchClear').addEventListener('click', () => {
 $('#radar').addEventListener('click', (evt) => {
   const more = evt.target.closest('.rd-more');
   if (more) {
+    /* 只跳到「近期活动列表」：不锁死可见集合，回到全部筛选条件即可看到完整列表 */
     state.game = 'all'; state.cat = 'all'; state.status = 'all'; state.q = '';
-    state.radarIds = new Set(more.dataset.more.split(',').map(Number));
     searchInput.value = '';
     state.view = 'list';
     renderAll();

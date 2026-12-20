@@ -1,9 +1,9 @@
 ---
-name: game-calendar-reminder
-description: Fetch game event calendars, produce deduplicated reminders, and build an offline timeline page.
+name: originium-calendar
+description: ORIGINIUM CALENDAR: fetch game event calendars, produce deduplicated reminders, and build an offline timeline page.
 ---
 
-# Game Calendar Reminder
+# ORIGINIUM CALENDAR
 
 This local project manages event calendars for Arknights and Arknights Endfield. For repository setup and development, follow [README.md](README.md). For reminder state, local configuration, dry runs, and operations, see [docs/operations.md](docs/operations.md). Provider-specific collection rules are in [references/](references/).
 
@@ -11,7 +11,7 @@ This local project manages event calendars for Arknights and Arknights Endfield.
 
 The user-specific config.json, data/cache, data/state and data/outbox stay local and are excluded from Git. Preserve reminder state when moving or upgrading this project. A normal run writes outbox files and updates deduplication state. Use run --dry-run to inspect results without writing reminder output or state.
 
-The timeline builder reads cached snapshots and writes the standalone web/timeline.html artifact. It does not fetch events or send reminders.
+The timeline builder reads cached snapshots and writes the standalone web/originium-calendar.html artifact. It does not fetch events or send reminders.
 
 ## Commands
 

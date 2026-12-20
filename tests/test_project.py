@@ -9,8 +9,10 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import calendar_reminder as reminders
 import build_timeline as builder
+from providers.endfield_efcal import EndfieldEfCalProvider
 
 
 class ReminderTests(unittest.TestCase):
@@ -76,6 +78,46 @@ class TimelineBuildTests(unittest.TestCase):
             self.assertEqual([g["id"] for g in payload["games"]], ["on"])
             self.assertEqual(payload["updatedAt"], "2026-12-20 08:30")
             self.assertEqual(payload["timezoneOffsetHours"], 8)
+
+    def test_payload_keeps_structured_parent_hint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cache").mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "timezone_offset_hours": 8,
+                "games": {"on": {"displayName": "启用", "enabled": True}},
+            }), encoding="utf-8")
+            (root / "cache" / "on.json").write_text(json.dumps({
+                "fetchedAt": "2026-12-20T00:30:00+00:00",
+                "events": [{
+                    "eventId": "1", "title": "「密境行者」活动内容更新",
+                    "start": "2026-12-20 04:00", "end": "2026-12-20 04:00",
+                    "category": "update", "parent": "「密境行者」新空间组「六方巧境」",
+                    "note": "「密境行者」新空间组「六方巧境」 的内容更新", "provider": "p",
+                }],
+            }), encoding="utf-8")
+            with mock.patch.object(builder, "CONFIG_FILE", root / "config.json"), \
+                 mock.patch.object(builder, "CACHE_DIR", root / "cache"):
+                payload = builder.build_payload()
+            self.assertEqual(payload["events"][0]["parent"], "「密境行者」新空间组「六方巧境」")
+            self.assertEqual(payload["events"][0]["category"], "update")
+
+    def test_endfield_overlay_update_carries_parent_title(self):
+        raw = {
+            "success": True, "apiVersion": "1", "source": {"mode": "origin"},
+            "data": {"events": [
+                {"id": "p1", "title": "「密境行者」新空间组「六方巧境」",
+                 "start": "2025-08-19T12:00:00+08:00", "permanent": True, "category": "permanent"},
+                {"id": "u1", "title": "「密境行者」活动内容更新",
+                 "start": "2025-08-19T04:00:00+08:00", "permanent": False,
+                 "category": "update", "overlayFor": "p1"},
+            ]},
+        }
+        with mock.patch("providers.endfield_efcal.http_get", return_value=raw):
+            result = EndfieldEfCalProvider().fetch({"timezone_offset_hours": 8}, {}, {})
+        child = next(e for e in result.events if e["eventId"].endswith(":u1"))
+        self.assertEqual(child["parent"], "「密境行者」新空间组「六方巧境」")
+        self.assertIn("「密境行者」新空间组「六方巧境」 的内容更新", child["note"])
 
     def test_render_is_self_contained(self):
         payload = {"timezoneOffsetHours": 8, "events": [], "games": [], "sources": [], "generatedAt": "now"}

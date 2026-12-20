@@ -2,7 +2,7 @@
 
 ## 本地配置与数据
 
-项目根目录的 config.json 基于 config.example.json 创建。QQ 投递目标只写入本地配置。Git 忽略 config.json、整个 data/ 运行目录和生成的 web/timeline.html。
+项目根目录的 config.json 基于 config.example.json 创建。QQ 投递目标只写入本地配置。Git 忽略 config.json、整个 data/ 运行目录和生成的 web/originium-calendar.html。
 
 提醒历史与缓存保存在 data/。迁移时保留整个目录，尤其不要删除 data/state/reminder_state.json，否则去重记录会重置。构建页面只读缓存，不抓取数据或发送提醒。
 

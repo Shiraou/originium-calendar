@@ -3,7 +3,7 @@
 """根据 data/cache/<gameId>.json 生成活动总览页面（单文件 HTML）。
 
 用法：
-  python scripts/build_timeline.py            # 重新生成 web/timeline.html
+  python scripts/build_timeline.py            # 重新生成 web/originium-calendar.html
   python scripts/build_timeline.py --open     # 生成后用默认浏览器打开
 
 数据来自各游戏最近一次抓取的缓存快照（cache），不发起网络请求。
@@ -27,7 +27,7 @@ DATA_DIR = Path(os.environ.get("CALENDAR_DATA_DIR", SKILL_DIR / "data"))
 CACHE_DIR = DATA_DIR / "cache"
 CONFIG_FILE = SKILL_DIR / "config.json"
 TEMPLATE_FILE = SKILL_DIR / "web" / "template.html"
-OUTPUT_FILE = SKILL_DIR / "web" / "timeline.html"
+OUTPUT_FILE = SKILL_DIR / "web" / "originium-calendar.html"
 CSS_FILE = SKILL_DIR / "web" / "styles" / "app.css"
 JS_FILE = SKILL_DIR / "web" / "scripts" / "app.js"
 
@@ -152,6 +152,7 @@ def build_payload() -> dict:
                 "end": end,
                 "permanent": bool(ev.get("permanent")),
                 "note": clean_note(ev.get("note")),
+                "parent": str(ev.get("parent") or "").strip(),
                 "url": clean_url(ev.get("url")),
             })
 
