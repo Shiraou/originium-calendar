@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>源石历 · 活动日历</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23191919'/%3E%3Cpath d='M8.2 14.5 4.6 24.5 5.4 40H9.6Z' fill='%236b5d00'/%3E%3Cpath d='M32.2 11.5 27.4 19.5 27.8 40H30.8Z' fill='%236b5d00'/%3E%3Cpath d='M20.6 4.8 14.6 15.2 15.4 40H20.8Z' fill='%23fffa00'/%3E%3Cpath d='M20.6 4.8 26.4 13.6 25.6 40H20.8Z' fill='%23e6de01'/%3E%3C/svg%3E">
+<!-- CAL_STYLES -->
+</head>
+<body>
+
+<a class="skip-link" href="#timelineCard">跳至活动排期</a>
+<header class="topbar">
+  <div class="brand" title="源石历 · ORIGINIUM CALENDAR">
+    <span class="brand-logo">
+      <svg viewBox="0 0 40 40" role="img" aria-label="源石历"><rect class="lg-plate" width="40" height="40"/><path class="lg-olive" d="M8.2 14.5 4.6 24.5 5.4 40H9.6Z"/><path class="lg-shade" d="M8.2 14.5 12.6 21.5 12.4 40H9.6Z"/><path class="lg-olive" d="M32.2 11.5 27.4 19.5 27.8 40H30.8Z"/><path class="lg-shade" d="M32.2 11.5 35.6 22.5 34.8 40H30.8Z"/><path d="M20.6 4.8 14.6 15.2 15.4 40H20.8Z" fill="#fffa00"/><path d="M20.6 4.8 26.4 13.6 25.6 40H20.8Z" fill="#e6de01"/></svg>
+    </span>
+    <p class="micro"><span class="sl">//</span> ORIGINIUM CALENDAR</p>
+  </div>
+  <span class="spacer"></span>
+  <div class="topbar-right">
+    <span class="fresh" id="fresh" title="缓存快照的抓取时间"></span>
+    <button class="icon-btn" id="themeBtn" type="button" title="切换深色 / 浅色" aria-label="切换深色或浅色主题">
+      <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></svg>
+      <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="page" id="mainContent">
+
+  <section class="hero" id="hero">
+    <span class="hero-ghost" aria-hidden="true">//Calendar</span>
+    <div class="hero-in">
+      <div class="hero-left">
+        <p class="micro"><span class="sl">▼ //</span> 源石历　<span id="heroRev">REV</span></p>
+        <h1 id="pageTitle"><span class="br">[</span>源石历<span class="br">]</span><span class="h1-tag">活动日历</span></h1>
+        <p class="sub" id="subtitle"></p>
+        <div class="reg-strip" aria-hidden="true"><span class="rm"></span><span class="rc"></span><span class="ry"></span><span class="rl"></span></div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+
+  <div class="workspace">
+  <section class="sec ws-main" id="timelineCard">
+    <div class="sec-head">
+      <div class="sec-line">
+        <span class="sec-slider" aria-hidden="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"><path d="M5 5l14 14M19 7v12H7"/></svg></span></span>
+        <p class="sec-en">Schedule</p>
+      </div>
+      <h2 class="sec-zh">活动排期 <span class="cnt" id="timelineTag"></span></h2>
+      <p class="sec-hint" id="timelineHint"></p>
+      <div class="sec-tools">
+        <button class="btn btn--sm" id="todayBtn" type="button" title="把时间轴滚动到今天">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 4"/></svg>
+          <span class="div" aria-hidden="true"></span>回到今天
+        </button>
+        <div class="legend" aria-hidden="true">
+          <span><i class="lg ongoing"></i>进行中</span>
+          <span><i class="lg upcoming"></i>即将开始</span>
+          <span><i class="lg ended"></i>已结束</span>
+          <span><i class="lg prog"></i>已过进度</span>
+          <span><i class="lg urgent"></i>3 天内截止</span>
+          <span><i class="lg today"></i>今天</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="toolbar-row">
+        <div class="seg" id="gameSeg" role="group" aria-label="游戏筛选"></div>
+        <div class="search" id="searchWrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <input id="searchInput" type="search" placeholder="搜索活动、类型或备注…" autocomplete="off" aria-label="搜索活动">
+          <kbd>/</kbd>
+          <button class="search-clear" id="searchClear" type="button" title="清空搜索" aria-label="清空搜索" hidden>×</button>
+        </div>
+        <span class="spacer"></span>
+        <div class="tabs-wedge" id="viewSeg" role="group" aria-label="展示方式">
+          <button class="seg-btn active" data-view="serial" type="button" aria-pressed="true" title="时间轴串行：同系列活动首尾相接，更新节点跟在活动下一行">时间轴串行</button>
+          <button class="seg-btn" data-view="gantt" type="button" aria-pressed="false" title="时间轴并行：每项活动单独一行">时间轴并行</button>
+          <button class="seg-btn" data-view="list" type="button" aria-pressed="false" title="近期活动列表：只列近一个月内结束及未来的活动">近期活动列表</button>
+        </div>
+      </div>
+      <div class="toolbar-row">
+        <div class="chips" id="catChips" aria-label="类型筛选"></div>
+        <span class="spacer"></span>
+        <div class="chips" id="statusChips" aria-label="状态筛选"></div>
+      </div>
+    </div>
+
+    <div class="gantt-scroll" id="ganttScroll"><div class="gantt" id="gantt"></div></div>
+    <div class="list-view" id="listView" hidden></div>
+    <div class="empty" id="timelineEmpty" hidden></div>
+  </section>
+
+  <aside class="ws-side">
+    <section class="sec" id="radarCard">
+      <div class="sec-head">
+        <div class="sec-line">
+          <span class="sec-slider" aria-hidden="true"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter"><path d="M5 5l14 14M19 7v12H7"/></svg></span></span>
+          <p class="sec-en">Radar</p>
+        </div>
+        <h2 class="sec-zh">近期关注 <span class="cnt" id="radarTag"></span></h2>
+        <p class="sec-hint" id="radarHint"></p>
+      </div>
+      <div class="radar" id="radar"></div>
+    </section>
+    <aside class="cal-dock" id="calDock" aria-label="日期选择"></aside>
+  </aside>
+  </div>
+
+  <footer class="foot" id="foot"></footer>
+</main>
+
+<div class="tooltip" id="tooltip" hidden></div>
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" tabindex="-1" hidden>
+  <div class="drawer-head">
+    <span class="dh-code" id="drawerCode"></span>
+    <span class="dh-title">活动详情</span>
+    <button class="drawer-close" id="drawerClose" type="button" aria-label="关闭详情">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <div class="drawer-body" id="drawerBody"></div>
+</aside>
+
+<!-- CAL_SCRIPT -->
+</body>
+</html>

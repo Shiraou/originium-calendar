@@ -1,0 +1,80 @@
+{
+  "timezone_offset_hours": 8,
+  "observe_points": {
+    "start_days_before": [
+      1,
+      0
+    ],
+    "end_days_before": [
+      2,
+      1,
+      0
+    ]
+  },
+  "late_window_days": 3,
+  "incremental_window_days": 7,
+  "http_timeout": 30,
+  "http_retries": 3,
+  "retry_backoff_seconds": 2,
+  "cache_max_age_hours": 72,
+  "retention_days": 7,
+  "channels": [
+    "console",
+    "file"
+  ],
+  "games": {
+    "arknights": {
+      "displayName": "明日方舟",
+      "enabled": true,
+      "providers": [
+        "biligame-calendar",
+        "hypergryph-announce"
+      ],
+      "categories": []
+    },
+    "endfield": {
+      "displayName": "明日方舟：终末地",
+      "enabled": true,
+      "providers": [
+        "ef-cal",
+        "akedata"
+      ],
+      "categories": []
+    }
+  },
+  "providers": {
+    "biligame-calendar": {
+      "endpoint": "https://wiki.biligame.com/arknights/index.php?title=MediaWiki:EventCalendar.js&action=raw",
+      "timeout": 40,
+      "page_api": "https://wiki.biligame.com/arknights/api.php",
+      "enrich": true,
+      "enrich_categories": [
+        "activity"
+      ],
+      "max_enrich": 8,
+      "max_page_tries": 9,
+      "actinfo_tolerance_days": 5,
+      "enrich_after_end_days": 3,
+      "enrich_cache_days": 45
+    },
+    "hypergryph-announce": {
+      "list_url": "https://ak-webview.hypergryph.com/api/game/bulletinList?target=IOS",
+      "detail_url": "https://ak-webview.hypergryph.com/api/game/bulletin/{cid}",
+      "timeout": 30,
+      "categories": [
+        1
+      ],
+      "max_details": 12
+    },
+    "ef-cal": {
+      "endpoint": "https://ef-cal.mogujun.icu/api/v1/events",
+      "timeout": 40
+    },
+    "akedata": {
+      "page_url": "https://www.akedata.wiki/?plugin=v3_activity",
+      "manifest_url": "https://data.akedata.wiki/manifest.json",
+      "timeout": 90,
+      "include_tags": false
+    }
+  }
+}

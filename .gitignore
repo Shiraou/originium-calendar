@@ -1,0 +1,17 @@
+/config.json
+/data/
+/web/timeline.html
+*.bak*
+*.tmp
+__pycache__/
+*.py[cod]
+.venv/
+.env*
+node_modules/
+.coverage
+.pytest_cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+/.local/

@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""根据 data/cache/<gameId>.json 生成活动总览页面（单文件 HTML）。
+
+用法：
+  python scripts/build_timeline.py            # 重新生成 web/timeline.html
+  python scripts/build_timeline.py --open     # 生成后用默认浏览器打开
+
+数据来自各游戏最近一次抓取的缓存快照（cache），不发起网络请求。
+新增游戏：只要 config.json 里注册了并在 data/cache/ 下有对应缓存，
+页面会自动带上；前端按游戏配色有兜底样式。
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import webbrowser
+from pathlib import Path
+
+SKILL_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.environ.get("CALENDAR_DATA_DIR", SKILL_DIR / "data"))
+CACHE_DIR = DATA_DIR / "cache"
+CONFIG_FILE = SKILL_DIR / "config.json"
+TEMPLATE_FILE = SKILL_DIR / "web" / "template.html"
+OUTPUT_FILE = SKILL_DIR / "web" / "timeline.html"
+CSS_FILE = SKILL_DIR / "web" / "styles" / "app.css"
+JS_FILE = SKILL_DIR / "web" / "scripts" / "app.js"
+
+PLACEHOLDER = "__CAL_PAYLOAD__"
+
+# 分类英文键 → 中文短标签（未知键回退为「活动」）
+# 说明：「限时」「待定（结束时间未知的长期内容）」都并入「活动」；
+#       标题含「签到」的从活动里独立成「签到」一类
+CATEGORY_LABELS = {
+    "activity": "活动",
+    "gacha": "寻访",
+    "operator": "寻访",
+    "limited": "活动",
+    "arsenal": "申领",
+    "checkin": "签到",
+    "update": "更新",
+    "permanent": "活动",
+}
+
+# 分类展示顺序（前端筛选胶囊按此排序，未列出的排最后）
+CATEGORY_ORDER = ["签到", "寻访", "申领", "赛季", "活动", "更新"]
+
+# 标题命中即归为「签到」：上游数据只有 limited/permanent，没有签到这个分类键
+CHECKIN_RE = re.compile(r"签到")
+
+# 游戏简称（筛选按钮用）
+SHORT_NAMES = {
+    "arknights": "明日方舟",
+    "endfield": "终末地",
+}
+
+# 数据源 id → 页面展示名（与 config.json 的 providers 键一致）
+PROVIDER_LABELS = {
+    "biligame-calendar": "biligame 活动日历",
+    "hypergryph-announce": "鹰角官方公告",
+    "ef-cal": "ef-cal 版本日历",
+    "akedata": "AKEData",
+}
+
+URL_RE = re.compile(r"https?://\S+")
+
+
+def load_json(path: Path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def clean_note(raw: str) -> str:
+    """备注里的网址由 url 字段单独承载，这里剔除，避免详情里出现裸链接。"""
+    text = URL_RE.sub("", str(raw or ""))
+    text = re.sub(r"\s+", " ", text).strip(" ；;、,，")
+    return text
+
+
+def clean_url(raw: str) -> str:
+    url = str(raw or "").strip()
+    return url if url.startswith(("http://", "https://")) else ""
+
+
+def build_payload() -> dict:
+    cfg = load_json(CONFIG_FILE) if CONFIG_FILE.exists() else {}
+    games_cfg = cfg.get("games") or {}
+
+    games, events = [], []
+    sources, fetched_times = [], []
+
+    for gid, gcfg in games_cfg.items():
+        if not gcfg.get("enabled", True):
+            continue
+        cache_file = CACHE_DIR / f"{gid}.json"
+        if not cache_file.exists():
+            print(f"[warn] 缺少缓存 {cache_file}，跳过 {gid}", file=sys.stderr)
+            continue
+        snap = load_json(cache_file)
+        name = gcfg.get("displayName") or gid
+        games.append({"id": gid, "name": name, "short": SHORT_NAMES.get(gid, name)})
+        if not isinstance(snap, dict):
+            print(f"[warn] 缓存格式错误，跳过 {gid}", file=sys.stderr)
+            games.pop()
+            continue
+        if snap.get("fetchedAt"):
+            fetched_times.append(str(snap["fetchedAt"]))
+
+        # 页面页脚只写本轮缓存里真正出数的数据源
+        used = []
+        snapshot_events = snap.get("events") or []
+        if not isinstance(snapshot_events, list):
+            print(f"[warn] 缓存事件不是列表，跳过 {gid}", file=sys.stderr)
+            games.pop()
+            continue
+        for ev in snapshot_events:
+            if not isinstance(ev, dict):
+                continue
+            pid = str(ev.get("provider") or "").strip()
+            if pid and pid not in used:
+                used.append(pid)
+        if used:
+            sources.append({
+                "gameName": name,
+                "labels": [PROVIDER_LABELS.get(pid, pid) for pid in used],
+            })
+
+        for ev in snapshot_events:
+            if not isinstance(ev, dict):
+                continue
+            cat = str(ev.get("category") or "")
+            end = str(ev.get("end") or "").strip()
+            label = CATEGORY_LABELS.get(cat, "活动")
+            # 标题含「签到」的从「活动」里独立出来（优先于其它归类）
+            if CHECKIN_RE.search(str(ev.get("title") or "")):
+                label = "签到"
+            # 数据里 category=permanent 且带结束时间的其实是「赛季」，单独标出来
+            elif cat == "permanent" and end:
+                label = "赛季"
+            events.append({
+                "id": f"{gid}:{ev.get('eventId') or ev.get('title')}",
+                "game": gid,
+                "gameName": name,
+                "title": str(ev.get("title") or "").strip(),
+                "category": cat,
+                "catLabel": label,
+                "start": str(ev.get("start") or "").strip(),
+                "end": end,
+                "permanent": bool(ev.get("permanent")),
+                "note": clean_note(ev.get("note")),
+                "url": clean_url(ev.get("url")),
+            })
+
+    fetched_iso = max(fetched_times) if fetched_times else ""
+    updated_at = "未知"
+    if fetched_iso:
+        try:
+            fetched = dt.datetime.fromisoformat(fetched_iso)
+            if fetched.tzinfo is None:
+                fetched = fetched.replace(tzinfo=dt.timezone.utc)
+            updated_at = fetched.astimezone(dt.timezone(dt.timedelta(hours=int(cfg.get("timezone_offset_hours", 8))))).strftime("%Y-%m-%d %H:%M")
+        except ValueError:
+            updated_at = fetched_iso[:16].replace("T", " ")
+
+    timezone_offset = int(cfg.get("timezone_offset_hours", 8))
+    if not -12 <= timezone_offset <= 14:
+        raise ValueError("timezone_offset_hours 必须介于 -12 与 +14")
+    return {
+        "timezoneOffsetHours": timezone_offset,
+        "generatedAt": dt.datetime.now(dt.timezone(dt.timedelta(hours=timezone_offset))).strftime("%Y-%m-%d %H:%M"),
+        "updatedAt": updated_at,
+        "fetchedAtIso": fetched_iso,
+        "games": games,
+        "sources": sources,
+        "categoryOrder": CATEGORY_ORDER,
+        "events": events,
+    }
+
+
+def render(payload: dict) -> str:
+    template = TEMPLATE_FILE.read_text(encoding="utf-8")
+    js = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
+    css = CSS_FILE.read_text(encoding="utf-8")
+    app_js = JS_FILE.read_text(encoding="utf-8")
+    if template.count("<!-- CAL_STYLES -->") != 1 or template.count("<!-- CAL_SCRIPT -->") != 1:
+        raise RuntimeError("模板必须恰好包含一个 CSS 与 JavaScript 插入点")
+    html = (template.replace("<!-- CAL_STYLES -->", "<style>\n" + css + "\n</style>", 1)
+            .replace("<!-- CAL_SCRIPT -->", "<script>\n" + app_js + "\n</script>", 1))
+    if html.count(PLACEHOLDER) != 1:
+        raise RuntimeError(f"页面 JavaScript 必须恰好包含一个数据占位符 {PLACEHOLDER}")
+    return html.replace(PLACEHOLDER, js, 1)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="生成活动时间轴页面")
+    parser.add_argument("--open", action="store_true", help="生成后用默认浏览器打开")
+    args = parser.parse_args()
+
+    if not TEMPLATE_FILE.exists():
+        print(f"模板不存在：{TEMPLATE_FILE}", file=sys.stderr)
+        return 2
+
+    payload = build_payload()
+    html = render(payload)
+    OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    tmp_file = OUTPUT_FILE.with_suffix(".html.tmp")
+    try:
+        tmp_file.write_text(html, encoding="utf-8", newline="\n")
+        tmp_file.replace(OUTPUT_FILE)
+    finally:
+        tmp_file.unlink(missing_ok=True)
+
+    timed = sum(1 for e in payload["events"] if e["end"])
+    perm = len(payload["events"]) - timed
+    print(f"已生成 {OUTPUT_FILE}")
+    print(f"  {len(payload['events'])} 项活动（定时 {timed} / 长期 {perm}）· 数据更新于 {payload['updatedAt']}")
+
+    if args.open:
+        webbrowser.open(OUTPUT_FILE.as_uri())
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
