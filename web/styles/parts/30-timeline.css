@@ -1,0 +1,380 @@
+/* ═══════════════════════════════════════════════════════════════
+   30-timeline · 时间轴重制（Schedule 表头 + 左侧类型竖轨 + ItemSlot 条目）
+   · 串行：左侧 48px 类型竖轨为唯一左列；相邻同类行合并，仅首行显示图标+类型名
+   · 并行：无竖轨（--rail-w 由 JS 置 0），标签列回到 --label-w 基准，.g-label 从 left:0 起
+   · 条目卡片：surface-raised 底 + 底部类别色渐变（ItemSlot 稀有度语言）
+   · 进行中/已结束：淡类别蒙版 + 信号黄底缘进度（已结束铺满 100%）
+   ═══════════════════════════════════════════════════════════════ */
+
+:root{ --rail-w:48px; --row-h:56px; --bar-h:46px; }
+@media (max-width:640px){
+  :root{ --row-h:50px; --bar-h:40px; }
+}
+
+/* ── 左侧类型竖轨 ─────────────────────────────────────────── */
+.g-rail{
+  position:sticky; left:0; z-index:6; flex:0 0 var(--rail-w,48px); width:var(--rail-w,48px); height:100%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  background:var(--cc-tile,var(--surface-sunken)); color:var(--cc-on,#fff);
+  border-right:1px solid color-mix(in srgb,var(--ink) 16%,transparent);
+  overflow:hidden; user-select:none; -webkit-user-select:none;
+}
+.g-rail .rail-ico{display:grid;place-items:center;width:16px;height:16px;flex:none;}
+.g-rail .rail-ico .ico{width:16px;height:16px;display:block;}
+.rail-txt{
+  writing-mode:vertical-rl; text-orientation:mixed; line-height:1; white-space:nowrap;
+  font-family:var(--font-sans); font-size:11px; font-weight:600; letter-spacing:.08em;
+}
+.rail-txt--en,.rail-txt--code{
+  font-family:var(--font-tech); font-size:10px; font-weight:600; letter-spacing:.1em;
+  font-variant-numeric:tabular-nums;
+}
+.rail-txt--code{font-size:9px;}
+.g-rail.rail-band{
+  background:var(--band); color:var(--band-ink);
+  border-right-color:color-mix(in srgb,var(--band-ink) 16%,transparent);
+}
+.g-rail.rail-head{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--band-ink) 24%,transparent);}
+.g-rail.rail-plain{background:var(--surface-sunken);color:var(--ink-tertiary);}
+.g-rail.rail-plain .rail-txt{font-family:var(--font-tech);font-size:10px;}
+
+/* ── 表头：sticky 压在所有行之上；轴条 + 日格 + 锚 + 竖向虚线 ── */
+.g-head{z-index:10;height:44px;background:var(--surface);}
+.g-head .g-rail{z-index:8;}
+.g-head .g-label{z-index:7;left:var(--rail-w,48px);}
+.g-overlay{z-index:0;}
+.ov-lead{border-left:1px dashed color-mix(in srgb,var(--ink) 18%,transparent);}
+.axis{
+  background-color:var(--surface-sunken);
+  background-image:repeating-linear-gradient(90deg,
+    transparent 0 calc(var(--dw,28px) - 1px),
+    color-mix(in srgb,var(--line) 72%,transparent) calc(var(--dw,28px) - 1px) var(--dw,28px));
+}
+.t-day{font-size:10px;letter-spacing:.02em;}
+.t-anchor{box-shadow:0 0 0 1px color-mix(in srgb,var(--band) 60%,transparent);}
+
+/* ── 行与标签列 ───────────────────────────────────────────── */
+.g-row{position:relative;z-index:auto;}
+.g-track{z-index:1;}
+.g-label{left:var(--rail-w,48px);z-index:5;padding:0 14px 0 12px;border-left:0;background:var(--surface);}
+.g-row.g-item .g-label{border-left:0;background:var(--surface);}
+.g-row.g-item .g-track{transition:background-color var(--d-fast) var(--ease-standard);}
+.g-row.g-item:hover .g-label{background:color-mix(in srgb,var(--ink) 4%,var(--surface));}
+.g-row.g-item:hover .g-track{background-color:color-mix(in srgb,var(--ink) 4%,transparent);}
+.g-row.g-item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;z-index:auto;}
+.g-row.g-sub .g-track{background-color:color-mix(in srgb,var(--ink) 2%,transparent);}
+/* 并行分组带：竖轨放游戏代号 + 标签带 + 斜纹带 */
+.g-row.g-group .g-label{background:var(--band);border-right:0;padding-left:12px;}
+.g-none .g-label{overflow:hidden;}
+.g-none .head-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* 已结束：标题与图标保持正常对比，不再整体变灰 */
+.g-row.st-ended .r-meta .m-rel{color:var(--ink);}
+
+/* ── 今天：2px 信号黄竖线，条目之上、sticky 列之下 ─────────── */
+.today-line{z-index:4;}
+
+/* ── 并行条 .bar：ItemSlot 卡片 ───────────────────────────── */
+.bar{
+  position:absolute; top:50%; transform:translateY(-50%); height:var(--bar-h); min-width:10px;
+  display:flex; align-items:center; gap:6px; padding:0 8px 0 4px; z-index:2; cursor:pointer; overflow:hidden;
+  background-color:var(--surface-raised);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line);
+  color:var(--ink); font-size:12px; font-weight:500; white-space:nowrap;
+  transition:background-color var(--d-fast) var(--ease-standard),border-color var(--d-fast) var(--ease-standard);
+}
+.bar.state-ongoing{
+  background-color:var(--surface-raised);
+  background-image:
+    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
+    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line); color:var(--ink);
+}
+.bar.state-upcoming{
+  background-color:var(--surface-raised);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line-strong); color:var(--ink);
+}
+/* 已结束：与进行中同一套「淡类别蒙版 + 底缘信号黄进度」，由 JS 把进度铺满 100% */
+.bar.state-ended{
+  background-color:var(--surface-raised);
+  background-image:
+    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
+    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line); color:var(--ink);
+}
+.bar.state-permanent{
+  background-color:var(--surface-raised);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line); color:var(--ink);
+}
+.bar.state-ongoing,.sr-bar.state-ongoing{--srrel:var(--success);--srrel-on:var(--on-success);}
+.bar.state-upcoming,.sr-bar.state-upcoming{--srrel:var(--control);--srrel-on:var(--on-control);}
+.bar.state-permanent,.sr-bar.state-permanent{--srrel:var(--surface-muted);--srrel-on:var(--ink-secondary);}
+.bar.state-ended,.sr-bar.state-ended{--srrel:var(--surface-muted);--srrel-on:var(--ink);}
+.bar.urgent,.sr-bar.urgent{--srrel:var(--danger);--srrel-on:var(--on-danger);}
+
+.bar .b-ico{
+  width:18px;height:18px;flex:none;display:grid;place-items:center;position:relative;z-index:1;
+  background:var(--cc-tile,var(--ink));color:var(--cc-on,#fff);
+}
+.bar .b-ico .ico{width:12px;height:12px;display:block;}
+/* 并行条内：更新标志 → 类型图标 → 活动名 + 截止时间（不再写文字类型标签） */
+.bar .b-upd{
+  flex:none;height:18px;padding:0 4px;display:inline-flex;align-items:center;position:relative;z-index:1;
+  font-family:var(--font-sans);font-size:10px;font-weight:500;line-height:1;white-space:nowrap;
+  color:var(--ink-secondary);background:var(--surface);border:1px solid var(--line-strong);
+}
+.bar .b-name{
+  flex:0 1 auto;min-width:0;position:relative;z-index:1;
+  font-family:var(--font-sans);font-size:12.5px;font-weight:600;line-height:1.15;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.bar .b-when{
+  margin-left:auto;flex:none;position:relative;z-index:1;
+  font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-secondary);
+}
+.bar .b-rel{
+  margin-left:auto;flex:none;height:19px;padding:0 7px;display:inline-flex;align-items:center;position:relative;z-index:1;
+  font-family:var(--font-tech);font-size:12px;font-weight:500;line-height:1;letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:visible;text-overflow:clip;
+  border-radius:999px;color:var(--srrel-on,var(--on-control));background:var(--srrel,var(--control));
+}
+/* 窄条：强化底部类别色，最小 10px 也能凭颜色分辨 */
+.bar.bar-sm{
+  padding:0;justify-content:center;
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
+  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
+}
+.bar.bar-sm.state-ended{
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
+}
+
+/* ── 进度：淡类别蒙版 + 信号黄底边线（剩余部分为淡轨道线） ── */
+.bar .bar-prog,.sr-bar .bar-prog{
+  position:absolute;left:0;top:0;bottom:0;height:auto;z-index:1;pointer-events:none;
+  background:color-mix(in srgb,var(--cc) 11%,transparent);
+}
+.bar .bar-prog::after,.sr-bar .bar-prog::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--action);
+}
+
+/* ── 串行：分组带、泳道、更新子行 ─────────────────────────── */
+.sr-group{height:36px;display:flex;background:transparent;}
+.sr-group-in{
+  position:sticky;left:var(--rail-w,48px);z-index:5;flex:0 0 auto;min-width:0;
+  display:flex;align-items:center;height:100%;padding:0 20px 0 12px;background:var(--band);
+}
+.sr-group-track{
+  position:relative;z-index:1;flex:1 1 auto;min-width:0;height:100%;
+  background:var(--hatch-band),var(--band);
+}
+/* 分组带斜纹固定到视口：横向滚动时纹理不跟着走，消除摩尔纹 */
+.sr-group-track,.g-row.g-group .g-track{
+  background-image:var(--hatch-band);
+  background-color:var(--band);
+  background-attachment:fixed;
+}
+.sr-lane{height:var(--row-h);display:flex;}
+.sr-lane .g-track{transition:background-color var(--d-fast) var(--ease-standard);}
+.sr-lane:hover .g-track{background-color:color-mix(in srgb,var(--ink) 4%,transparent);}
+.sr-lane.sr-sub .g-track{display:flex;align-items:center;background-color:color-mix(in srgb,var(--ink) 2%,transparent);}
+.sr-lane.sr-sub:hover .g-track{background-color:color-mix(in srgb,var(--ink) 4%,transparent);}
+/* 更新节点标志：由 layoutSerialBars 绝对定位到第一个菱形/圆点标志之前 */
+.sr-sub-tag{
+  position:absolute;top:50%;transform:translateY(-50%);z-index:3;flex:none;
+  display:inline-flex;align-items:center;height:20px;padding:0 6px;
+  font-family:var(--font-sans);font-size:11px;font-weight:500;letter-spacing:0;white-space:nowrap;pointer-events:none;
+  color:var(--ink-secondary);background:var(--surface);border:1px solid var(--line);
+}
+.sr-sub-tag.is-tucked{visibility:hidden;}
+.sr-none{height:var(--row-h);}
+.sr-none-in{
+  position:sticky;left:calc(var(--rail-w,48px) + 14px);display:inline-flex;align-items:center;height:100%;
+  font-family:var(--font-tech);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
+  color:var(--ink-tertiary);white-space:nowrap;
+}
+
+/* ── 串行条 .sr-bar：ItemSlot 卡片 ────────────────────────── */
+.sr-bar{
+  position:absolute;top:50%;transform:translateY(-50%);height:var(--bar-h);min-width:10px;z-index:2;cursor:pointer;
+  --srink:var(--ink);
+}
+.sr-bg{
+  position:absolute;inset:0;overflow:hidden;pointer-events:none;
+  background-color:var(--surface-raised);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+  border:1px solid var(--line);
+  transition:background-color var(--d-fast) var(--ease-standard),border-color var(--d-fast) var(--ease-standard);
+}
+.sr-bar.state-ongoing{--srink:var(--ink);}
+.sr-bar.state-ongoing .sr-bg{
+  background-color:var(--surface-raised);border-color:var(--line);
+  background-image:
+    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
+    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+}
+.sr-bar.state-upcoming{--srink:var(--ink);}
+.sr-bar.state-upcoming .sr-bg{
+  background-color:var(--surface-raised);border:1px solid var(--line-strong);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+}
+/* 已结束：同进行中的淡类别蒙版 + 底缘信号黄进度（JS 铺满 100%），不灰化 */
+.sr-bar.state-ended{--srink:var(--ink);}
+.sr-bar.state-ended .sr-bg{
+  background-color:var(--surface-raised);border-color:var(--line);
+  background-image:
+    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
+    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+}
+.sr-bar.state-permanent{--srink:var(--ink);}
+.sr-bar.state-permanent .sr-bg{
+  background-color:var(--surface-raised);border:1px solid var(--line);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
+}
+
+.sr-in{
+  position:relative;z-index:2;height:100%;display:flex;align-items:center;gap:8px;
+  padding:0 8px 0 5px;white-space:nowrap;overflow:hidden;color:var(--srink,var(--ink));
+}
+.sr-ico{
+  width:24px;height:24px;flex:none;display:grid;place-items:center;
+  background:var(--cc-tile,var(--ink));color:var(--cc-on,#fff);
+}
+.sr-ico .ico{width:14px;height:14px;display:block;}
+.sr-name{
+  font-family:var(--font-sans);font-size:13px;font-weight:600;line-height:1.2;letter-spacing:.01em;
+  overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;
+}
+.sr-cat{
+  flex:none;height:20px;padding:0 6px;display:inline-flex;align-items:center;line-height:1;
+  font-family:var(--font-sans);font-size:11px;font-weight:500;color:var(--ink-secondary);
+  background:var(--surface);border:1px solid var(--line-strong);
+}
+.sr-rel{
+  margin-left:auto;flex:none;height:21px;padding:0 9px;display:inline-flex;align-items:center;line-height:1;
+  font-family:var(--font-tech);font-size:12px;font-weight:500;letter-spacing:.01em;
+  font-variant-numeric:tabular-nums;white-space:nowrap;border-radius:999px;
+  color:var(--srrel-on,var(--on-control));background:var(--srrel,var(--control));
+}
+.sr-bar.clip-left .sr-bg{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px);mask-image:linear-gradient(90deg,transparent 0,#000 16px);}
+.sr-bar.clip-left .sr-in{position:sticky;left:var(--rail-w,48px);display:inline-flex;width:max-content;max-width:100%;}
+.sr-bar.kind-open .sr-bg{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 80%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 80%,transparent 100%);}
+.sr-bar.kind-open.clip-left .sr-bg{
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 80%,transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 80%,transparent 100%);
+}
+
+/* 串行条内分档：文字一律收在条框内，窄条保留类别色块/图标 */
+.sr-bar .sr-rel .sr-mini{display:none;}
+.sr-bar.sr-c1 .sr-in{padding:0 8px 0 5px;gap:7px;}
+.sr-bar.sr-c1 .sr-cat{display:none;}
+.sr-bar.sr-c2 .sr-in{padding:0 6px 0 5px;gap:6px;}
+.sr-bar.sr-c2 .sr-cat{display:none;}
+.sr-bar.sr-c2 .sr-rel .sr-full,.sr-bar.sr-c3 .sr-rel .sr-full{display:none;}
+.sr-bar.sr-c2 .sr-rel .sr-mini,.sr-bar.sr-c3 .sr-rel .sr-mini{display:inline;}
+.sr-bar.sr-c3 .sr-in{padding:0 5px;gap:5px;}
+.sr-bar.sr-c3 .sr-cat,.sr-bar.sr-c3 .sr-name{display:none;}
+.sr-bar.sr-c3 .sr-rel{height:18px;padding:0 5px;font-size:10px;}
+.sr-bar.sr-c4 .sr-in{padding:0;justify-content:center;gap:0;}
+.sr-bar.sr-c4 .sr-cat,.sr-bar.sr-c4 .sr-name,.sr-bar.sr-c4 .sr-rel{display:none;}
+.sr-bar.sr-c5 .sr-in{display:none;}
+.sr-bar.sr-c4 .sr-bg,.sr-bar.sr-c5 .sr-bg{
+  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
+}
+.sr-bar.state-ended.sr-c4 .sr-bg,.sr-bar.state-ended.sr-c5 .sr-bg{
+  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
+}
+
+/* ── 瞬时节点菱形 + 物品格说明牌 ──────────────────────────── */
+.sr-bar.sr-point{overflow:visible;z-index:3;}
+.sr-dot{
+  position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);
+  background:var(--ink);pointer-events:none;
+}
+.sr-bar.sr-point.state-ongoing .sr-dot{background:var(--action);box-shadow:inset 0 0 0 1px var(--ink);}
+.sr-bar.sr-point.state-upcoming .sr-dot{background:var(--surface);box-shadow:inset 0 0 0 2px var(--cc,var(--ink-tertiary));}
+.sr-bar.sr-point.state-permanent .sr-dot{background:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--surface),inset 0 0 0 6px var(--ink);}
+.sr-note{
+  position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);
+  display:flex;align-items:center;gap:7px;height:34px;padding:0 8px 0 4px;white-space:nowrap;color:var(--ink);
+  background-color:var(--surface-raised);
+  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 34%,transparent) 0, transparent 62%);
+  border:1px solid var(--line);
+  transition:border-color var(--d-fast) var(--ease-standard),background-color var(--d-fast) var(--ease-standard);
+}
+.sr-point.sr-left .sr-note{left:auto;right:calc(100% + 8px);padding:0 4px 0 8px;}
+.sr-note .sr-ico{width:22px;height:22px;}
+.sr-note .sr-ico .ico{width:13px;height:13px;}
+.sr-note .sr-name{font-size:12px;font-weight:600;overflow:visible;text-overflow:clip;}
+.sr-note .sr-cat{height:18px;padding:0 4px;font-size:10px;}
+.sr-note .sr-when{font-family:var(--font-tech);font-size:11px;font-weight:500;color:var(--ink-secondary);font-variant-numeric:tabular-nums;}
+.sr-note .sr-rel{margin:0;height:19px;padding:0 7px;font-size:11px;}
+/* 已结束说明牌：与进行中同一套淡类别蒙版 + 底缘信号黄进度（铺满） */
+.sr-point.state-ended .sr-note{
+  background-color:var(--surface-raised);
+  background-image:
+    linear-gradient(to top, var(--action) 0 3px, transparent 3px),
+    linear-gradient(to top, color-mix(in srgb,var(--cc) 34%,transparent) 0, transparent 62%);
+  border-color:var(--line);
+}
+
+/* ── 悬停：描边加深，行底半透明（不遮点阵） ───────────────── */
+@media (hover:hover){
+  .bar:hover{border-color:var(--line-strong);}
+  .bar.state-upcoming:hover{border-color:var(--ink-secondary);}
+  .sr-bar:hover .sr-bg{border-color:var(--line-strong);}
+  .sr-bar.state-upcoming:hover .sr-bg{border-color:var(--ink-secondary);}
+  .sr-point:hover .sr-note{
+    border-color:var(--line-strong);
+    background-color:color-mix(in srgb,var(--ink) 3%,var(--surface-raised));
+    background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 34%,transparent) 0, transparent 62%);
+  }
+  .sr-point.state-ended:hover .sr-note{
+    border-color:var(--line-strong);
+    background-color:var(--surface-raised);
+    background-image:
+      linear-gradient(to top, var(--action) 0 3px, transparent 3px),
+      linear-gradient(to top, color-mix(in srgb,var(--cc) 34%,transparent) 0, transparent 62%);
+  }
+}
+
+/* ── 移动端：行高/条高进一步收紧，竖轨保留 48px（串行） ───── */
+@media (max-width:640px){
+  .g-rail .rail-txt{font-size:10px;letter-spacing:.06em;}
+  .g-rail .rail-ico,.g-rail .rail-ico .ico{width:14px;height:14px;}
+  .rail-txt--en{font-size:9px;}
+  .rail-txt--code{font-size:8.5px;}
+  .g-label{padding:0 10px 0 10px;}
+  .sr-in{padding:0 5px 0 4px;gap:4px;}
+  .sr-ico{width:21px;height:21px;}
+  .sr-ico .ico{width:12px;height:12px;}
+  .sr-name{font-size:12px;}
+  .sr-rel{height:19px;padding:0 6px;font-size:11px;}
+  .sr-bar.sr-c1 .sr-in{padding:0 5px 0 4px;gap:4px;}
+  .sr-bar.sr-c2 .sr-in{padding:0 4px 0 4px;gap:4px;}
+  .sr-bar.sr-c3 .sr-in{padding:0 3px;gap:3px;}
+  .sr-bar.sr-c3 .sr-rel{padding:0 4px;font-size:10px;}
+  .bar{padding:0 5px 0 3px;gap:4px;}
+  .bar .b-ico{width:16px;height:16px;}
+  .bar .b-ico .ico{width:11px;height:11px;}
+  .bar .b-name{font-size:11.5px;}
+  .bar .b-when{font-size:10px;}
+  .bar .b-rel{height:19px;padding:0 5px;font-size:11px;}
+  .sr-note{height:30px;gap:5px;padding:0 5px 0 3px;}
+  .sr-point.sr-left .sr-note{padding:0 3px 0 5px;}
+  .sr-note .sr-ico{width:20px;height:20px;}
+  .sr-note .sr-name{font-size:11px;}
+  .sr-note .sr-when{font-size:10px;}
+  .sr-sub-tag{height:18px;padding:0 4px;font-size:10px;}
+}
+
+/* ── 高对比 / 打印：去掉纹理层，保留色块与文字 ────────────── */
+@media (forced-colors:active), print{
+  .sr-group-track,.g-row.g-group .g-track{background:var(--band) !important;}
+  .bar.state-ended,.sr-bar.state-ended .sr-bg,.sr-point.state-ended .sr-note{background-image:none !important;}
+}

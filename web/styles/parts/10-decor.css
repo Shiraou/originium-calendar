@@ -1,0 +1,207 @@
+/* ═══════════════════════════════════════════════════════════════
+   10-decor · 背景装饰（镂空巨字 / 等高线底纹 / 时间轴点阵）
+              + 回到顶部按钮 + 开屏页 SplashScreen
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 整页装饰层：内容之下、不挡点击、不撑滚动 ─────────────── */
+body{position:relative;}
+.page{position:relative;z-index:1;}
+.page-decor{
+  position:absolute;inset:0;z-index:0;overflow:clip;
+  pointer-events:none;user-select:none;-webkit-user-select:none;
+}
+
+/* ── 顶栏徽章：复用开屏六边形造型，配色接主题变量 ───────────
+   面用抬升面、斜纹与楔形用信号黄、墨色描边/菱形用 currentColor，
+   在 36px 顶栏里保持奶白面 + 清晰墨线与亮黄强调。
+   覆盖 app.css 里旧金线版本的 .lg-inner-line/.lg-diamond 配色。 */
+.brand-logo{color:var(--ink);}
+.brand-logo .lg-hex-face{fill:var(--surface-raised);}
+.brand-logo .lg-hatch-line{stroke:var(--action);}
+.brand-logo .lg-wedge{fill:var(--action);}
+.brand-logo .lg-inner-line{
+  fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:miter;
+}
+.brand-logo .lg-diamond{fill:currentColor;stroke:none;}
+
+/* 右上角镂空巨字：斜纹裁进文字，整体 60% 不透明，从右上角越界被裁切 */
+.ghost-calendar{
+  position:absolute;top:24px;right:-.08em;
+  font-family:var(--font-display);font-weight:800;
+  font-size:clamp(7rem,17vw,17rem);line-height:1;
+  letter-spacing:-.06em;text-transform:uppercase;white-space:nowrap;
+  color:transparent;opacity:.6;
+  pointer-events:none;user-select:none;-webkit-user-select:none;
+  background-image:repeating-linear-gradient(-45deg,var(--ink) 0 .75px,transparent 0 calc(var(--hatch-size) * .7071));
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;
+}
+/* 宽屏统计块落在巨字之上：垫实色底（box-shadow 扩边不占布局），保证读数清晰 */
+.page .stats{background:var(--surface);box-shadow:0 0 0 14px var(--surface);}
+/* 首屏标题区同法垫底，避免斜纹穿过大标题与小字 */
+.page .hero-left{position:relative;background:var(--surface);box-shadow:0 0 0 14px var(--surface);}
+
+/* 等高线底纹：中心在左下角、12 圈逐圈变淡；从左下向右上遮罩淡出，
+   让右上 ORIGINIUM 镂空巨字区域不被等高线穿过。
+   高度限为首屏（与 viewBox 900 对齐），xMinYMax 下圆心正落在左下角。 */
+.page-contour{
+  position:absolute;inset:0;width:100%;height:100vh;
+  display:block;overflow:visible;pointer-events:none;
+  color:color-mix(in srgb,var(--ink) 20%,transparent);
+  -webkit-mask-image:radial-gradient(ellipse at 0% 100%, #000 30%, transparent 82%);
+  mask-image:radial-gradient(ellipse at 0% 100%, #000 30%, transparent 82%);
+}
+.page-contour path{
+  fill:none;stroke:currentColor;stroke-width:1;
+  vector-effect:non-scaling-stroke;stroke-linejoin:round;
+}
+
+/* 时间轴内部点阵：极淡、随横向滚动移动（ID 选择器避免被后续样式覆盖） */
+#ganttScroll.gantt-scroll{
+  background-color:var(--surface);
+  background-image:radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1.5px);
+  background-size:16px 16px;
+  background-position:0 0;
+  background-repeat:repeat;
+  background-attachment:local;
+}
+
+/* ── 回到顶部：直角方块，墨底反白，悬停信号黄 ─────────────── */
+.back-top{
+  position:fixed;
+  right:16px;
+  bottom:calc(16px + env(safe-area-inset-bottom, 0px));
+  width:48px;height:48px;z-index:70;
+  display:grid;place-items:center;
+  margin:0;padding:0;border:0;border-radius:0;
+  background:var(--surface-inverse);color:var(--ink-inverse);
+  box-shadow:var(--shadow-md);cursor:pointer;
+  transition:background var(--d-fast) var(--ease-standard),color var(--d-fast) var(--ease-standard);
+}
+.back-top svg{width:20px;height:20px;display:block;}
+@media (hover:hover){
+  .back-top:hover{background:var(--action);color:var(--on-action);}
+}
+.back-top:active{background:var(--action-pressed);color:var(--on-action);}
+
+/* ── 开屏页 SplashScreen：固定近黑底，总时长严格 1s ───────── */
+html.is-booting, html.is-booting body{overflow:hidden;}
+html.is-booting .cal-dock{animation-play-state:paused;}
+
+.splash{
+  position:fixed;inset:0;z-index:500;
+  background:#141414;color:#fafafa;
+  overflow:hidden;cursor:default;
+  user-select:none;-webkit-user-select:none;
+}
+.splash:empty{display:none;}
+.splash:focus{outline:none;}
+
+@keyframes splash-master{
+  0%,74%{opacity:1;}
+  100%{opacity:0;}
+}
+@keyframes splash-fill-v{from{transform:scaleY(0);}to{transform:scaleY(1);}}
+@keyframes splash-ride-v{from{top:0%;}to{top:100%;}}
+@keyframes splash-fill-h{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+@keyframes splash-ride-h{from{left:0%;}to{left:100%;}}
+@keyframes splash-wipe{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+
+/* 根元素总动画：0–740ms 保持，740–1000ms 淡出；JS 监听它的 animationend 收尾 */
+.splash.is-on{animation:splash-master 1000ms linear both;}
+.splash.is-on .sp-bar{animation:splash-fill-v 520ms cubic-bezier(.25,.6,.2,1) both;}
+.splash.is-on .sp-read{animation:splash-ride-v 520ms cubic-bezier(.25,.6,.2,1) both;}
+.splash.is-on .sp-wipe{animation:splash-wipe 220ms 520ms cubic-bezier(.7,0,.85,.3) both;}
+
+.sp-stage{position:absolute;inset:0;}
+
+/* 横屏：左缘竖向进度条 + 末端读数 + 底部状态字 */
+.sp-progress{position:absolute;left:0;top:28px;bottom:84px;width:6px;z-index:3;}
+.sp-track{position:absolute;inset:0;background:rgba(250,250,250,.12);}
+.sp-bar{position:absolute;inset:0;background:#fffa00;transform-origin:50% 0;transform:scaleY(0);}
+.sp-read{
+  position:absolute;left:22px;top:0;transform:translateY(-50%);
+  display:flex;align-items:baseline;gap:4px;white-space:nowrap;
+  font-family:var(--font-tech);font-variant-numeric:tabular-nums;color:#fafafa;line-height:1;
+}
+.sp-num{font-size:clamp(2.2rem,3.8vw,3.5rem);font-weight:600;letter-spacing:-.02em;}
+.sp-pct{font-style:normal;font-size:.875rem;font-weight:500;color:#fffa00;letter-spacing:.04em;}
+.sp-status{
+  position:absolute;left:22px;bottom:22px;margin:0;z-index:3;
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-tech);font-size:12px;line-height:1;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:rgba(250,250,250,.72);
+}
+.sp-status::before{content:"";width:6px;height:6px;background:#fffa00;flex:none;}
+
+/* 标志区域：画面偏右（左起约 62%） */
+.sp-brand{
+  position:absolute;left:62%;top:50%;transform:translateY(-50%);
+  width:min(36vw,520px);z-index:3;
+  display:flex;flex-direction:column;gap:16px;
+}
+.sp-brand-top{display:flex;align-items:center;gap:14px;min-width:0;}
+.sp-badge{width:64px;height:64px;flex:none;display:block;}
+.sp-plus{
+  width:30px;height:30px;flex:none;display:grid;place-items:center;
+  border:1px solid rgba(250,250,250,.38);
+  font-family:var(--font-tech);font-size:16px;line-height:1;font-weight:500;color:#fffa00;
+}
+.sp-micro-lines{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.sp-micro-lines span{
+  font-family:var(--font-tech);font-size:10px;line-height:1.2;font-weight:500;
+  letter-spacing:.1em;text-transform:uppercase;color:rgba(250,250,250,.56);white-space:nowrap;
+}
+.sp-word{
+  font-family:var(--font-display);font-weight:800;text-transform:uppercase;
+  font-size:clamp(2.2rem,4.4vw,4.5rem);line-height:.9;letter-spacing:-.035em;
+  color:#fafafa;
+}
+.sp-word span{display:block;}
+.sp-dots{display:flex;flex-direction:column;gap:4px;}
+.sp-dots-row{display:flex;gap:4px;}
+.sp-dots-row i{width:4px;height:4px;display:block;background:rgba(250,250,250,.5);}
+.sp-dots-row i:nth-child(4n+2){background:rgba(250,250,250,.2);}
+.sp-dots-row i:nth-child(7n){background:#fffa00;}
+
+.sp-tag{
+  position:absolute;right:32px;bottom:24px;margin:0;z-index:3;
+  font-family:var(--font-tech);font-size:12px;line-height:1;font-weight:500;
+  letter-spacing:.14em;text-transform:uppercase;color:rgba(250,250,250,.66);white-space:nowrap;
+}
+.sp-tag b{color:#fffa00;font-weight:500;}
+
+/* 信号黄整屏擦过（520–740ms） */
+.sp-wipe{
+  position:absolute;inset:0;z-index:6;pointer-events:none;
+  background:#fffa00;transform-origin:0 50%;transform:scaleX(0);
+}
+
+/* 竖屏 / 窄屏：底部横向进度条，读数在末端右侧，标志居中，标语靠下 */
+@media (max-width:720px), (orientation:portrait){
+  .sp-progress{left:24px;right:112px;top:auto;bottom:92px;width:auto;height:6px;}
+  .sp-bar{transform-origin:0 50%;transform:scaleX(0);}
+  .splash.is-on .sp-bar{animation-name:splash-fill-h;}
+  .sp-read{left:0;top:50%;transform:translate(14px,-50%);}
+  .splash.is-on .sp-read{animation-name:splash-ride-h;}
+  .sp-num{font-size:2rem;}
+  .sp-pct{font-size:12px;}
+  .sp-status{left:24px;bottom:56px;font-size:11px;}
+  .sp-brand{
+    left:50%;top:40%;transform:translate(-50%,-50%);
+    width:calc(100% - 48px);max-width:420px;align-items:center;gap:14px;
+  }
+  .sp-brand-top{gap:10px;justify-content:center;}
+  .sp-badge{width:52px;height:52px;}
+  .sp-plus{width:26px;height:26px;font-size:14px;}
+  .sp-micro-lines{align-items:flex-start;}
+  .sp-micro-lines span{font-size:9px;letter-spacing:.08em;}
+  .sp-word{font-size:clamp(2rem,10vw,3.25rem);text-align:center;}
+  .sp-tag{left:24px;right:24px;bottom:24px;font-size:11px;letter-spacing:.1em;}
+}
+
+/* ── 高对比模式与打印：装饰整体移除，开屏页不参与 ─────────── */
+@media (forced-colors:active), print{
+  .page-decor,.splash{display:none !important;}
+  #ganttScroll.gantt-scroll{background-image:none !important;}
+}

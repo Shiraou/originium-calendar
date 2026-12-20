@@ -398,24 +398,26 @@ function renderStats() {
     { label:'常驻', n: counts.permanent },
     { label:'已结束', n: counts.ended }
   ];
-  const first = !statsRolled;
-  statsRolled = true;
   $('#stats').innerHTML = defs.map((d) =>
     `<div class="stat${d.key ? ' is-key' : ''}">
       <p class="micro"><span class="sl">//</span> ${d.label}</p>
       <p class="stat-val"><span class="stat-num" data-n="${d.n}">${d.n}</span><span class="stat-unit">项</span></p>
     </div>`).join('');
-  if (first) $$('#stats .stat-num').forEach((el) => rollNumber(el, +el.dataset.n));
+}
+/* 统计数字滚动：延后到开屏页播完、页面入场时再播一次 */
+function playStatRolls() {
+  if (statsRolled) return;
+  statsRolled = true;
+  $$('#stats .stat-num').forEach((el) => rollNumber(el, +el.dataset.n));
 }
 
 /* ============ 筛选控件 ============ */
 let segKey = null;
 function renderControls() {
-  const perGame = {};
-  DATA.games.forEach((g) => { perGame[g.id] = EVENTS.filter((e) => e.game === g.id).length; });
-  let html = `<button class="seg-btn ${state.game === 'all' ? 'active' : ''}" data-game="all" type="button" aria-pressed="${state.game === 'all'}">全部 <span class="cnt">${TOTAL}</span></button>`;
+  /* 筛选文案只留字段名，数量收进 title，避免一排按钮挤满数字 */
+  let html = `<button class="seg-btn ${state.game === 'all' ? 'active' : ''}" data-game="all" type="button" aria-pressed="${state.game === 'all'}">全部</button>`;
   html += DATA.games.map((g) =>
-    `<button class="seg-btn ${state.game === g.id ? 'active' : ''}" data-game="${esc(g.id)}" type="button" aria-pressed="${state.game === g.id}"><i class="gmark game-${esc(g.id)}"></i>${esc(g.short || g.name)} <span class="cnt">${perGame[g.id] || 0}</span></button>`
+    `<button class="seg-btn ${state.game === g.id ? 'active' : ''}" data-game="${esc(g.id)}" type="button" aria-pressed="${state.game === g.id}"><i class="gmark game-${esc(g.id)}"></i>${esc(g.short || g.name)}</button>`
   ).join('');
   $('#gameSeg').innerHTML = html;
   syncSegIndicator(state.game);
@@ -425,15 +427,15 @@ function renderControls() {
   scope.forEach((e) => { catCount[catOf(e)] = (catCount[catOf(e)] || 0) + 1; });
   const cats = CAT_LABELS.filter((c) => catCount[c]);
   $('#catChips').innerHTML = `<span class="chip-label">// 类型</span>` +
-    `<button class="chip ${state.cat === 'all' ? 'active' : ''}" data-cat="all" type="button">全部</button>` +
-    cats.map((c) => `<button class="chip cat-${catKey(c)} ${state.cat === c ? 'active' : ''}" data-cat="${esc(c)}" type="button" title="${esc(c)}">${catIcon(c)}${esc(c)} <span class="cnt">${catCount[c]}</span></button>`).join('');
+    `<button class="chip ${state.cat === 'all' ? 'active' : ''}" data-cat="all" type="button" title="全部类型 · ${scope.length} 项">全部</button>` +
+    cats.map((c) => `<button class="chip ${state.cat === c ? 'active' : ''}" data-cat="${esc(c)}" type="button" title="${esc(c)} · ${catCount[c]} 项">${esc(c)}</button>`).join('');
 
   const stCount = { ongoing:0, upcoming:0, ended:0, permanent:0 };
   scope.forEach((e) => { stCount[e.status] = (stCount[e.status] || 0) + 1; });
   $('#statusChips').innerHTML = `<span class="chip-label">// 状态</span>` +
-    `<button class="chip ${state.status === 'all' ? 'active' : ''}" data-st="all" type="button">全部</button>` +
+    `<button class="chip ${state.status === 'all' ? 'active' : ''}" data-st="all" type="button" title="全部状态 · ${scope.length} 项">全部</button>` +
     ['ongoing','upcoming','permanent','ended'].map((k) =>
-      `<button class="chip ${state.status === k ? 'active' : ''}" data-st="${k}" type="button">${STATUS_TEXT[k]} <span class="cnt">${stCount[k]}</span></button>`).join('');
+      `<button class="chip ${state.status === k ? 'active' : ''}" data-st="${k}" type="button" title="${STATUS_TEXT[k]} · ${stCount[k]} 项">${STATUS_TEXT[k]}</button>`).join('');
 
   $$('#viewSeg .seg-btn').forEach((b) => {
     const active = b.dataset.view === state.view;
@@ -474,9 +476,6 @@ function renderRadar() {
   ends.sort((a, b) => a.at - b.at);
   starts.sort((a, b) => a.at - b.at);
 
-  $('#radarTag').textContent = `${ends.length} 项截止 · ${starts.length} 项开启`;
-  $('#radarHint').textContent = `全部游戏 · 未来 7 天要截止、14 天内要开启的活动，按时间从近到远。点击任意一项查看详情。`;
-
   const col = (title, sub, items, kind) => {
     const head = `<div class="rd-head"><span class="rd-title">${title}</span><span class="rd-n">${items.length}</span><span class="rd-sub">${sub}</span></div>`;
     if (!items.length) {
@@ -488,7 +487,7 @@ function renderRadar() {
       const big = kind === 'end'
         ? (it.rem <= DAY ? `<b>${Math.max(1, Math.round(it.rem / HOUR))}</b><small>小时后截止</small>` : `<b>${Math.ceil(it.rem / DAY)}</b><small>天后截止</small>`)
         : (it.wait <= DAY ? `<b>${Math.max(1, Math.round(it.wait / HOUR))}</b><small>小时后开启</small>` : `<b>${Math.ceil(it.wait / DAY)}</b><small>天后开启</small>`);
-      const when = kind === 'end' ? `${fmtMDHM(e.e)} 截止` : `${fmtMDHM(e.s)} 开启`;
+      const when = kind === 'end' ? fmtMDHM(e.e) : fmtMDHM(e.s);
       const p = kind === 'end' ? progressOf(e) : null;
       return `<button class="rd-item cat-${catKey(catOf(e))} ${urgent ? 'urgent' : ''}" type="button" data-i="${e.idx}" title="${esc(e.title)}">
         <span class="rd-when">${big}</span>
@@ -500,7 +499,7 @@ function renderRadar() {
       </button>`;
     }).join('');
     const more = items.length > 5
-      ? `<button class="rd-more" type="button">查看全部 ${items.length} 项<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M5 5l14 14M19 7v12H7"/></svg></button>`
+      ? `<button class="rd-more" type="button" title="查看全部 ${items.length} 项">查看全部<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M5 5l14 14M19 7v12H7"/></svg></button>`
       : '';
     return `<div class="rd-col">${head}<div class="rd-list">${rows}</div>${more}</div>`;
   };
@@ -526,9 +525,7 @@ function renderTimeline() {
   const isGantt = state.view === 'gantt' || state.view === 'serial';
   const viewList = isGantt ? list : list.filter(inRecentList);
   const hiddenRecent = list.length - viewList.length;
-  $('#timelineTag').textContent = isGantt
-    ? `${list.length} 项`
-    : (hiddenRecent ? `近一月 ${viewList.length} / 共 ${list.length} 项` : `${viewList.length} 项`);
+  $('#timelineTag').textContent = `${viewList.length} 项`;
   $('#timelineCard').classList.toggle('view-list', !isGantt);
   $$('#viewSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
 
@@ -539,7 +536,7 @@ function renderTimeline() {
     $('#timelineEmpty').hidden = false;
     const q = state.q.trim();
     $('#timelineEmpty').innerHTML = `<b>${q ? `没有找到「${esc(q)}」` : '当前筛选下没有活动'}</b>` +
-      (hasFilter() ? '可以放宽筛选条件，或点下面的按钮重置。' : '数据源暂时没有可展示的排期。') +
+      (hasFilter() ? '放宽筛选条件，或点下面的按钮重置。' : '数据源暂时没有可展示的排期。') +
       (hasFilter() ? `<div><button class="btn btn--sm" type="button" data-reset="1">清除筛选</button></div>` : '');
     $('#timelineHint').textContent = '暂无内容';
     $('#todayBtn').disabled = true;
@@ -552,9 +549,9 @@ function renderTimeline() {
     $('#listView').hidden = true; $('#listView').innerHTML = '';
     $('#timelineEmpty').hidden = false;
     $('#timelineEmpty').innerHTML = `<b>近一个月内没有活动</b>` +
-      `当前筛选有 ${list.length} 项更早的历史记录，切到时间轴视图可以左右平移查看全部。` +
-      `<div><button class="btn btn--sm" type="button" data-view-serial="1">切到时间轴视图</button></div>`;
-    $('#timelineHint').textContent = '近期活动列表只包含近一个月内结束及未来的活动';
+      `当前筛选有 ${list.length} 项更早记录，切到时间轴可查看。` +
+      `<div><button class="btn btn--sm" type="button" data-view-serial="1">切到时间轴</button></div>`;
+    $('#timelineHint').textContent = '仅显示近一月';
     $('#todayBtn').disabled = true;
     return;
   }
@@ -695,8 +692,7 @@ function updateTimelineHint(V) {
   if (!m) return;
   const G = m.G;
   const a = new Date(G.vsMs + V.i0 * DAY), b = new Date(G.vsMs + V.i1 * DAY);
-  const order = m.view === 'serial' ? '按活动类型排列' : '按开始时间排列';
-  $('#timelineHint').textContent = `${order} · 视野 ${fmtDate(a)} → ${fmtDate(b)} · 滚轮左右平移时间轴，只加载视野内的活动 · 底黄线为已过进度，红底为 3 天内截止 · 点击任意一行查看详情`;
+  $('#timelineHint').textContent = `视野 ${fmtMD(a)} → ${fmtMD(b)}`;
 }
 
 /* 表头：轴条 + 日号 + 日期锚；只生成视野内的格子与引线 */
@@ -1007,17 +1003,16 @@ function layoutSerialBars(gantt, px0, px1) {
 function renderList(list, hiddenMore) {
   const byEnd = (a, b) => ((a.e ? a.e.getTime() : Infinity) - (b.e ? b.e.getTime() : Infinity));
   const groups = [
-    { key:'ongoing', title:'进行中', note:'按截止时间由近到远', rows: list.filter((e) => e.status === 'ongoing').sort(byEnd) },
-    { key:'upcoming', title:'即将开始', note:'按开始时间由近到远', rows: list.filter((e) => e.status === 'upcoming').sort((a, b) => a.s - b.s) },
-    { key:'permanent', title:'常驻', note:'长期开放，没有固定截止时间', rows: list.filter((e) => e.status === 'permanent').sort((a, b) => b.s - a.s) },
-    { key:'ended', title:'已结束', note:'最近结束的在前', rows: list.filter((e) => e.status === 'ended').sort((a, b) => ((b.e || b.s) - (a.e || a.s))) }
+    { key:'ongoing', title:'进行中', rows: list.filter((e) => e.status === 'ongoing').sort(byEnd) },
+    { key:'upcoming', title:'即将开始', rows: list.filter((e) => e.status === 'upcoming').sort((a, b) => a.s - b.s) },
+    { key:'permanent', title:'常驻', rows: list.filter((e) => e.status === 'permanent').sort((a, b) => b.s - a.s) },
+    { key:'ended', title:'已结束', rows: list.filter((e) => e.status === 'ended').sort((a, b) => ((b.e || b.s) - (a.e || a.s))) }
   ].filter((g) => g.rows.length);
 
-  $('#timelineHint').textContent = `近一个月内结束及未来的活动 · 按状态分组 · 点击任意一行查看详情` +
-    (hiddenMore ? ` · 另有 ${hiddenMore} 项更早历史见时间轴视图` : '');
+  $('#timelineHint').textContent = `近一月内` + (hiddenMore ? ` · 另有 ${hiddenMore} 项在时间轴` : '');
   $('#listView').innerHTML = groups.map((g) => `
     <div class="l-group">
-      <div class="l-group-head"><span class="l-gt">${g.title}</span><em>${g.rows.length} 项 · ${g.note}</em></div>
+      <div class="l-group-head"><span class="l-gt">${g.title}</span><em>${g.rows.length} 项</em></div>
       <div class="l-items">${g.rows.map(listItemHtml).join('')}</div>
     </div>`).join('');
 }
@@ -1238,6 +1233,7 @@ function renderSoft() {
 /* ============ 入场：进视口才播，只播一次 ============ */
 function initReveal() {
   const targets = [$('#hero'), $('#radarCard'), $('#timelineCard')];
+  playStatRolls();
   if (!('IntersectionObserver' in window) || reducedMotion()) {
     targets.forEach((t) => t && t.classList.add('is-in'));
     return;
@@ -1422,8 +1418,9 @@ window.addEventListener('resize', () => {
 initTheme();
 renderCalendar();
 renderAll();
-initReveal();
 $('#foot').innerHTML =
   `<div>数据来源：${(DATA.sources || []).map((s) => `${esc(s.gameName)} · ${esc(s.labels.join(' / '))}`).join('　|　')}</div>` +
   `<div>页面构建于 ${esc(DATA.generatedAt)}</div>` +
   `<div class="keys"><span>点击任意活动查看详情</span><span>·</span><kbd>/</kbd><span>搜索</span><kbd>T</kbd><span>回到今天</span><kbd>Esc</kbd><span>关闭</span></div>`;
+/* 入场统一入口：有开屏页时由 bootIntro 负责在开屏结束后调用 initReveal() */
+if (typeof bootIntro === 'function') bootIntro(); else initReveal();

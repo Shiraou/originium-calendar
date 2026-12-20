@@ -1,0 +1,131 @@
+/* ═══════════════════════════════════════════════════════════════
+   40-dialog · 活动详情：右侧抽屉 → 居中弹窗（Endfield UI）
+   只覆盖视觉层；app.js 的 openDetail 渲染、Esc / 点遮罩关闭与
+   Tab 焦点陷阱全部保留。构建器按文件名顺序拼接，本文件在 app.css 之后。
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── 遮罩：纯黑半透明、无模糊 ───────────────────────────────
+   --scrim 亮 50% / 暗 70%，正是规范值；层级抬到 --z-overlay，
+   盖住顶栏与开屏层（覆盖 app.css 的 z-nav+1）。 */
+.backdrop{
+  position:fixed; inset:0;
+  z-index:var(--z-overlay);
+  background:var(--scrim);
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+  animation:ef-fade-in var(--d-fast) linear both;
+}
+.backdrop.is-leaving{animation:ef-fade-out var(--d-fast) linear both;}
+
+/* ── 面板：居中、直角、宽度 min(90vw,720px) ────────────────
+   inset:0 + margin:auto 负责居中，transform 专留给入场动画；
+   height:fit-content + max-height 让标题带固定、只有正文滚动；
+   四周至少 16px（90vw 两侧各 5vw，≥16px）。 */
+.drawer{
+  position:fixed; inset:0;
+  z-index:var(--z-overlay);
+  margin:auto;
+  width:min(90vw,720px);
+  max-width:calc(100vw - 32px);
+  height:fit-content;
+  max-height:calc(100vh - 32px);
+  max-height:calc(100dvh - 32px);
+  display:flex; flex-direction:column;
+  background:var(--surface-raised);
+  border:1px solid var(--line);
+  border-radius:var(--r-none);
+  box-shadow:var(--shadow-lg);
+  overflow:hidden;
+  /* ef-shift-in 自带淡入；--sx:0/--sy:8px = 从下方 8px 上移 */
+  animation:ef-shift-in var(--d-fast) var(--ease-exit) both;
+  --sx:0; --sy:var(--shift-lg);
+}
+/* 退场只淡出：不放大、不回弹、不位移 */
+.drawer.is-leaving{animation:ef-fade-out var(--d-fast) linear both;}
+.drawer:focus{outline:none;}
+.drawer .btn{border-radius:var(--r-none);}
+
+/* ── 标题带：亮暗两套都固定深色的斜纹反转带 ──────────────
+   面板底用 --surface-raised；带子用 --band（亮 #191919 / 暗 #282828，
+   始终深色）+ --hatch-band（用带内字色，两主题都看得见）。
+   高对比 / 打印下 app.css 已移除 .drawer-head 的斜纹，这里沿用。 */
+.drawer-head{
+  position:relative;
+  flex:none;
+  height:56px;
+  display:flex; align-items:center; justify-content:center;
+  gap:10px; padding:0 56px;
+  background:var(--hatch-band),var(--band);
+  color:var(--band-ink);
+  border-bottom:1px solid color-mix(in srgb,var(--band-ink) 28%,transparent);
+}
+.drawer-head .dh-title{
+  margin:0;
+  font-family:var(--font-latin);
+  font-size:1.25rem;          /* text-xl */
+  font-weight:400;            /* 常规字重 */
+  line-height:1.2;
+  letter-spacing:.02em;
+  text-align:center;
+  color:var(--band-ink);
+}
+.drawer-head .dh-code{
+  position:absolute; left:16px; top:50%; transform:translateY(-50%);
+  font-family:var(--font-tech); font-size:12px; font-weight:500;
+  letter-spacing:.05em; text-transform:uppercase;
+  color:color-mix(in srgb,var(--band-ink) 62%,transparent);
+}
+/* 关闭图标 24px / 点击区 40px，悬停旋转 90° */
+.drawer-close{
+  position:absolute; right:8px; top:50%; transform:translateY(-50%);
+  width:40px; height:40px; flex:none; padding:0;
+  border:0; border-radius:var(--r-none);
+  background:transparent; color:var(--band-ink);
+  cursor:pointer; display:grid; place-items:center;
+  transition:transform var(--d-fast) var(--ease-standard),background var(--d-fast) var(--ease-standard);
+}
+.drawer-close svg{width:24px;height:24px;}
+@media (hover:hover){
+  .drawer-close:hover{transform:translateY(-50%) rotate(90deg);background:color-mix(in srgb,var(--band-ink) 12%,transparent);}
+}
+
+/* ── 正文垫实底，离四边 16px，点阵不穿文字 ────────────────
+   .drawer-body 铺 1.5em 方格、8% ink 点阵；
+   ::before 实色底板 inset 16px 并随内容滚动，文字落在实底上，
+   四周固定露出 16px 点阵；面板过长时只有这里滚动。 */
+.drawer-body{
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  padding:16px;
+  display:flex; flex-direction:column; gap:20px;
+  background-color:var(--surface-raised);
+  background-image:radial-gradient(circle at center,color-mix(in srgb,var(--ink) 8%,transparent) 0 1px,transparent 1.2px);
+  background-size:1.5em 1.5em;
+  background-attachment:local;
+}
+.drawer-body::before{
+  content:"";position:absolute;z-index:0;pointer-events:none;
+  top:16px;right:16px;bottom:16px;left:16px;
+  background:var(--surface-raised);
+}
+.drawer-body > *{position:relative;z-index:1;flex:none;}
+
+/* ── 窄屏：仍是居中弹窗，四周保留 16px ─────────────────── */
+@media (max-width:640px){
+  .drawer{
+    top:0;right:0;bottom:0;left:0;
+    width:min(90vw,720px);max-width:calc(100vw - 32px);
+    max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);
+    border:1px solid var(--line);
+  }
+}
+
+/* ── 减少动态效果：入场 / 退场即时 ──────────────────────── */
+@media (prefers-reduced-motion:reduce){
+  .backdrop,.drawer,.backdrop.is-leaving,.drawer.is-leaving{animation:none !important;}
+}
+/* 高对比与打印：去掉装饰点阵，保留可读实底 */
+@media (forced-colors:active), print{
+  .drawer-body{background-image:none;}
+}

@@ -182,11 +182,18 @@ def build_payload() -> dict:
     }
 
 
+def read_parts(folder: Path, suffix: str) -> str:
+    """按文件名顺序读取扩展片段（样式/脚本各自目录），追加到主文件之后。"""
+    if not folder.is_dir():
+        return ""
+    return "".join("\n" + p.read_text(encoding="utf-8") for p in sorted(folder.glob("*" + suffix)) if p.is_file())
+
+
 def render(payload: dict) -> str:
     template = TEMPLATE_FILE.read_text(encoding="utf-8")
     js = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-    css = CSS_FILE.read_text(encoding="utf-8")
-    app_js = JS_FILE.read_text(encoding="utf-8")
+    css = CSS_FILE.read_text(encoding="utf-8") + read_parts(CSS_FILE.parent / "parts", ".css")
+    app_js = JS_FILE.read_text(encoding="utf-8") + read_parts(JS_FILE.parent / "parts", ".js")
     if template.count("<!-- CAL_STYLES -->") != 1 or template.count("<!-- CAL_SCRIPT -->") != 1:
         raise RuntimeError("模板必须恰好包含一个 CSS 与 JavaScript 插入点")
     html = (template.replace("<!-- CAL_STYLES -->", "<style>\n" + css + "\n</style>", 1)
