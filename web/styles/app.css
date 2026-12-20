@@ -134,12 +134,14 @@ button,input{font-family:inherit;font-size:inherit;color:inherit;}
   box-shadow:var(--shadow-lg);
 }
 .brand{display:flex;align-items:center;gap:12px;min-width:0;flex:0 1 auto;}
-.brand-logo{width:28px;height:28px;flex:none;display:block;}
+.brand-logo{width:36px;height:36px;flex:none;display:block;}
 .brand-logo svg{width:100%;height:100%;display:block;}
 /* logo 底板与暗面跟着主题走：暗色下底板换成 --band，不再融进顶栏 */
 .brand-logo .lg-plate{fill:var(--logo-plate);}
-.brand-logo .lg-olive{fill:var(--logo-olive);}
-.brand-logo .lg-shade{fill:var(--logo-shade);}
+.brand-logo .lg-frame{fill:none;stroke:var(--logo-olive);stroke-width:1.6;stroke-linecap:square;stroke-linejoin:miter;}
+.brand-logo .lg-grid{fill:var(--logo-shade);}
+.brand-logo .lg-crystal{fill:var(--action);}
+.brand-logo .lg-cut{fill:none;stroke:var(--on-action);stroke-width:1;stroke-linecap:square;}
 .brand .micro{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .topbar .spacer{flex:1 1 auto;min-width:0;}
 .topbar-right{display:flex;align-items:center;gap:8px;min-width:0;flex:0 1 auto;}
@@ -173,6 +175,7 @@ html:not(.dark) .icon-btn .ico-sun{display:none;} html:not(.dark) .icon-btn .ico
 .page{width:100%;padding:0 32px 96px;}
 .hero{position:relative;padding:32px 0 40px;overflow:clip;}
 .hero-in{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:48px;flex-wrap:wrap;min-height:200px;}
+.mobile-jump{display:none;}
 .hero-ghost{
   position:absolute; top:0; right:-28px; z-index:0;
   font-family:var(--font-display); font-weight:800; font-size:clamp(4rem,8vw,9.5rem);
@@ -869,6 +872,8 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
   .topbar .brand .micro{display:none;}
   .page{padding:0 14px 72px;}
   .hero{padding:32px 0 28px;}
+  .mobile-jump{display:inline-flex;align-items:center;gap:10px;margin-top:22px;padding:10px 12px 10px 14px;background:var(--action);color:var(--on-action);font-size:12px;font-weight:600;}
+  .mobile-jump svg{width:16px;height:16px;}
   /* 统计块：窄屏排成 2×2，四个都留在纸面内 */
   .stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;width:100%;}
   .stat.is-key .stat-num{font-size:2.5rem;}
