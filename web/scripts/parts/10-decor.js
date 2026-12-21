@@ -113,12 +113,14 @@ function bootIntro(){
   requestAnimationFrame(tick);
 }
 
-/* ── 等高线底纹：右下角为中心的不规则闭合曲线 ─────────────
-   viewBox 为 0 0 1440 900，以 xMaxYMax 对齐，y=900 即容器右下角；
-   圆心略微越出右下边界，让曲线从右下往左上铺开。 */
+/* ── 等高线底纹：右下偏下为中心的不规则闭合曲线 ───────────
+   viewBox 宽固定 1440、高按页面实测比例换算；圆心 x 略越出右边界，
+   y 从首屏底部（900）再往下 240 单位，让曲线主体落在页面下半部。 */
+var CONTOUR_CX = 1464;
+var CONTOUR_CY = 1140;
 function contourPath(ring, idx){
-  var cx = 1464 + Math.sin(idx * 1.7) * 16;
-  var cy = 914 + Math.cos(idx * 1.3) * 14;
+  var cx = CONTOUR_CX + Math.sin(idx * 1.7) * 16;
+  var cy = CONTOUR_CY + Math.cos(idx * 1.3) * 14;
   var r = ring[0], rx = ring[1], ry = ring[2];
   var p1 = ring[3], p2 = ring[4], p3 = ring[5];
   var n = 30, pts = [], i, a, wob, rad, x, y;
@@ -164,10 +166,30 @@ function initDecorContours(){
     var op = (1 - i * 0.052).toFixed(2);
     paths += '<path opacity="' + op + '" d="' + contourPath(rings[i], i) + '"/>';
   }
+  /* SVG 铺满整个装饰层（高度随页面增长）。viewBox 宽度固定 1440、高度按
+     容器实测宽高比等比换算，让 1 viewBox 单位 ≈ (容器宽 / 1440) 像素，
+     曲线不变形；圆心仍是 (1464,1140) 附近的「右下偏下」位置，页面越高，
+     向下延伸的圈越多，不再被 100vh 截断。 */
   decor.insertAdjacentHTML('beforeend',
-    '<svg class="page-contour" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">' +
+    '<svg class="page-contour" viewBox="0 0 1440 900" preserveAspectRatio="none" aria-hidden="true" focusable="false">' +
       paths +
     '</svg>');
+  resizeDecorContours();
+}
+
+/* 按装饰层实测尺寸重算 viewBox 与 mask 几何；首次挂载与页面高度变化时调用 */
+function resizeDecorContours(){
+  var decor = document.querySelector('.page-decor');
+  var svg = decor && decor.querySelector('.page-contour');
+  if (!svg) return;
+  var host = decor.getBoundingClientRect();
+  var w = Math.max(1, host.width);
+  var unit = w / 1440;                                   /* 1 viewBox 单位对应的 CSS 像素 */
+  var vbH = Math.max(900, Math.round(host.height / unit));/* 整页高度换算成 viewBox 单位 */
+  svg.setAttribute('viewBox', '0 0 1440 ' + vbH);
+  /* mask 圆心跟随曲线圆心（首屏底部再往下 240 单位），y 半径随页面高度放大 */
+  decor.style.setProperty('--contour-cy', (CONTOUR_CY * unit).toFixed(1) + 'px');
+  decor.style.setProperty('--contour-ry', Math.max(900, host.height * 1.15).toFixed(1) + 'px');
 }
 
 /* ── 回到顶部 ───────────────────────────────────────────── */
@@ -221,3 +243,20 @@ function initBackTop(){
 /* 顶层语句在 app.js 调用 bootIntro() 之后执行 */
 initDecorContours();
 initBackTop();
+/* 筛选、视图切换、字体加载都会改变页面高度；防抖重算等高线几何 */
+if (window.addEventListener){
+  var contourRz = 0;
+  window.addEventListener('resize', function(){
+    if (contourRz) clearTimeout(contourRz);
+    contourRz = setTimeout(resizeDecorContours, 120);
+  }, { passive: true });
+}
+if (typeof ResizeObserver === 'function' && document.body){
+  try {
+    var contourObs = new ResizeObserver(function(){
+      if (contourRz) clearTimeout(contourRz);
+      contourRz = setTimeout(resizeDecorContours, 120);
+    });
+    contourObs.observe(document.body);
+  } catch (err) {}
+}

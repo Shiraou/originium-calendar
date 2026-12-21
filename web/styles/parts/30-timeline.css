@@ -116,14 +116,6 @@
 .sr-lane:hover .g-track{background-color:color-mix(in srgb,var(--ink) 4%,transparent);}
 .sr-lane.sr-sub .g-track{display:flex;align-items:center;background-color:color-mix(in srgb,var(--ink) 2%,transparent);}
 .sr-lane.sr-sub:hover .g-track{background-color:color-mix(in srgb,var(--ink) 4%,transparent);}
-/* 更新节点标志：由 layoutSerialBars 绝对定位到第一个菱形/圆点标志之前 */
-.sr-sub-tag{
-  position:absolute;top:50%;transform:translateY(-50%);z-index:3;flex:none;
-  display:inline-flex;align-items:center;height:20px;padding:0 6px;
-  font-family:var(--font-sans);font-size:11px;font-weight:500;letter-spacing:0;white-space:nowrap;pointer-events:none;
-  color:var(--ink-secondary);background:var(--surface);border:1px solid var(--line);
-}
-.sr-sub-tag.is-tucked{visibility:hidden;}
 .sr-none{height:var(--row-h);}
 .sr-none-in{
   position:sticky;left:calc(var(--rail-w,48px) + 14px);display:inline-flex;align-items:center;height:100%;
@@ -231,30 +223,32 @@
   background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
 }
 
-/* ── 瞬时节点菱形 + 物品格说明牌 ──────────────────────────── */
+/* ── 瞬时节点：向右下箭头 + 与普通条同规格的说明牌 ────────── */
 .sr-bar.sr-point{overflow:visible;z-index:3;}
-.sr-dot{
-  position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);
-  background:var(--ink);pointer-events:none;
+/* 时间点图标沿用 .ico 组件规范（stroke=currentColor），脱离 10px 定位容器居中 */
+.sr-point .ico-point{
+  position:absolute;left:50%;top:50%;width:16px;height:16px;
+  transform:translate(-50%,-50%);color:var(--ink);pointer-events:none;
 }
-.sr-bar.sr-point.state-ongoing .sr-dot{background:var(--action);box-shadow:inset 0 0 0 1px var(--ink);}
-.sr-bar.sr-point.state-upcoming .sr-dot{background:var(--surface);box-shadow:inset 0 0 0 2px var(--cc,var(--ink-tertiary));}
-.sr-bar.sr-point.state-permanent .sr-dot{background:var(--ink);box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--surface),inset 0 0 0 6px var(--ink);}
+.sr-bar.sr-point.state-ongoing .ico-point{color:var(--action);}
+.sr-bar.sr-point.state-upcoming .ico-point{color:var(--cc,var(--ink-tertiary));}
+.sr-bar.sr-point.state-permanent .ico-point{color:var(--ink);}
+/* 说明牌高度与文字规格与正常活动条 .sr-bar 完全一致（bar-h / 13px / 24px 图标） */
 .sr-note{
   position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);
-  display:flex;align-items:center;gap:7px;height:34px;padding:0 8px 0 4px;white-space:nowrap;color:var(--ink);
+  display:flex;align-items:center;gap:8px;height:var(--bar-h);padding:0 8px 0 5px;white-space:nowrap;color:var(--ink);
   background-color:var(--surface-raised);
   background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 34%,transparent) 0, transparent 62%);
   border:1px solid var(--line);
   transition:border-color var(--d-fast) var(--ease-standard),background-color var(--d-fast) var(--ease-standard);
 }
-.sr-point.sr-left .sr-note{left:auto;right:calc(100% + 8px);padding:0 4px 0 8px;}
-.sr-note .sr-ico{width:22px;height:22px;}
-.sr-note .sr-ico .ico{width:13px;height:13px;}
-.sr-note .sr-name{font-size:12px;font-weight:600;overflow:visible;text-overflow:clip;}
-.sr-note .sr-cat{height:18px;padding:0 4px;font-size:10px;}
-.sr-note .sr-when{font-family:var(--font-tech);font-size:11px;font-weight:500;color:var(--ink-secondary);font-variant-numeric:tabular-nums;}
-.sr-note .sr-rel{margin:0;height:19px;padding:0 7px;font-size:11px;}
+.sr-point.sr-left .sr-note{left:auto;right:calc(100% + 8px);padding:0 5px 0 8px;}
+.sr-note .sr-ico{width:24px;height:24px;}
+.sr-note .sr-ico .ico{width:14px;height:14px;}
+.sr-note .sr-name{font-size:13px;font-weight:600;line-height:1.2;overflow:visible;text-overflow:clip;}
+.sr-note .sr-cat{height:20px;padding:0 6px;font-size:11px;}
+.sr-note .sr-when{font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;color:var(--ink-secondary);font-variant-numeric:tabular-nums;}
+.sr-note .sr-rel{margin:0;height:21px;padding:0 9px;font-size:12px;}
 /* 已结束说明牌：与进行中同一套淡类别蒙版 + 底缘信号黄进度（铺满） */
 .sr-point.state-ended .sr-note{
   background-color:var(--surface-raised);
@@ -299,12 +293,13 @@
   .sr-bar.sr-c3 .sr-in{padding:0 3px;gap:3px;}
   .sr-bar.sr-c3 .sr-rel{padding:0 4px;font-size:10px;}
   .sr-bar .sr-when{font-size:10px;}
-  .sr-note{height:30px;gap:5px;padding:0 5px 0 3px;}
-  .sr-point.sr-left .sr-note{padding:0 3px 0 5px;}
-  .sr-note .sr-ico{width:20px;height:20px;}
-  .sr-note .sr-name{font-size:11px;}
+  .sr-note{gap:4px;padding:0 5px 0 4px;}
+  .sr-point.sr-left .sr-note{padding:0 4px 0 5px;}
+  .sr-note .sr-ico{width:21px;height:21px;}
+  .sr-note .sr-ico .ico{width:12px;height:12px;}
+  .sr-note .sr-name{font-size:12px;}
   .sr-note .sr-when{font-size:10px;}
-  .sr-sub-tag{height:18px;padding:0 4px;font-size:10px;}
+  .sr-note .sr-rel{height:19px;padding:0 6px;font-size:11px;}
 }
 
 /* ── 高对比 / 打印：去掉纹理层，保留色块与文字 ────────────── */
@@ -385,7 +380,7 @@
 .g-row.g-group .g-name{flex-wrap:wrap;row-gap:0;}
 .g-row.g-group .g-name .g-mini{flex:0 0 100%;margin-left:0;font-size:11px;}
 
-.sr-note-in{display:inline-flex;align-items:baseline;gap:7px;min-width:0;}
+.sr-note-in{display:inline-flex;align-items:baseline;gap:8px;min-width:0;}
 .sr-note .sr-ico{align-self:center;}
 .sr-note .sr-name,.sr-note .sr-when{line-height:1.2;}
 .sr-note .sr-rel{align-self:baseline;}

@@ -43,15 +43,16 @@ body{position:relative;}
 /* 首屏标题区同法垫底，避免斜纹穿过大标题与小字 */
 .page .hero-left{position:relative;background:var(--surface);box-shadow:0 0 0 14px var(--surface);}
 
-/* 等高线底纹：中心在右下角、12 圈逐圈变淡；从右下向左上遮罩淡出，
-   椭圆范围刻意收在上半屏之外，让右上 //ORIGINIUM 巨字区域基本为 0 线。
-   高度限为首屏（与 viewBox 900 对齐），xMaxYMax 下圆心正落在右下角。 */
+/* 等高线底纹：圆心固定在首屏右下角（viewBox 1464,914），12 圈逐圈变淡。
+   SVG 覆盖整页高度，viewBox 高度由 JS 按页面高度等比换算（不拉伸变形），
+   纹样随向下滚动连续延伸，不再在首屏底部硬截断。
+   mask 以首屏右下为圆心、向下留足淡出距离，右上 //ORIGINIUM 巨字区仍基本无线。 */
 .page-contour{
-  position:absolute;inset:0;width:100%;height:100vh;
-  display:block;overflow:visible;pointer-events:none;
+  position:absolute;inset:0;width:100%;height:100%;
+  display:block;overflow:hidden;pointer-events:none;
   color:color-mix(in srgb,var(--ink) 20%,transparent);
-  -webkit-mask-image:radial-gradient(ellipse 78% 88% at 100% 100%, #000 22%, transparent 76%);
-  mask-image:radial-gradient(ellipse 78% 88% at 100% 100%, #000 22%, transparent 76%);
+  -webkit-mask-image:radial-gradient(ellipse 78% var(--contour-ry,1180px) at 100% var(--contour-cy,1140px), #000 22%, transparent 76%);
+  mask-image:radial-gradient(ellipse 78% var(--contour-ry,1180px) at 100% var(--contour-cy,1140px), #000 22%, transparent 76%);
 }
 .page-contour path{
   fill:none;stroke:currentColor;stroke-width:1;
@@ -68,8 +69,8 @@ body{position:relative;}
   background-attachment:local;
 }
 
-/* ── 回到顶部：直角方块，墨底反白，悬停信号黄 ─────────────── */
-.back-top{
+/* ── 回到顶部 / 回到今天：直角方块，墨底反白，悬停信号黄 ───── */
+.back-top,.back-today{
   position:fixed;
   right:16px;
   bottom:calc(16px + env(safe-area-inset-bottom, 0px));
@@ -80,11 +81,13 @@ body{position:relative;}
   box-shadow:var(--shadow-md);cursor:pointer;
   transition:background var(--d-fast) var(--ease-standard),color var(--d-fast) var(--ease-standard);
 }
-.back-top svg{width:20px;height:20px;display:block;}
+.back-top svg,.back-today svg{width:20px;height:20px;display:block;}
+/* 两个按钮同时出现时纵向排列：回到今天在回到顶部上方 */
+.back-today{bottom:calc(72px + env(safe-area-inset-bottom, 0px));}
 @media (hover:hover){
-  .back-top:hover{background:var(--action);color:var(--on-action);}
+  .back-top:hover,.back-today:hover{background:var(--action);color:var(--on-action);}
 }
-.back-top:active{background:var(--action-pressed);color:var(--on-action);}
+.back-top:active,.back-today:active{background:var(--action-pressed);color:var(--on-action);}
 
 /* ── 开屏页 SplashScreen：固定近黑底，总时长严格 1s ───────── */
 html.is-booting, html.is-booting body{overflow:hidden;}

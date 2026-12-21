@@ -76,15 +76,10 @@
         </div>
         <h2 class="sec-zh">活动排期<span class="cnt" id="timelineTag"></span></h2>
       </div>
-      <p class="sec-meta" id="timelineHint"></p>
       <div class="sec-tools">
-        <button class="btn btn--sm" id="todayBtn" type="button" title="把时间轴滚动到今天">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 4"/></svg>
-          <span class="div" aria-hidden="true"></span>回到今天
-        </button>
         <div class="tabs-wedge" id="viewSeg" role="group" aria-label="展示方式">
-          <button class="seg-btn active" data-view="serial" type="button" aria-pressed="true" title="串行时间轴：同系列活动首尾相接，更新节点跟随所属活动">串行</button>
-          <button class="seg-btn" data-view="gantt" type="button" aria-pressed="false" title="并行时间轴：每项活动单独一行">并行</button>
+          <button class="seg-btn active" data-view="serial" type="button" aria-pressed="true" title="时间轴[类型]：同系列活动首尾相接，更新节点跟随所属活动">时间轴[类型]</button>
+          <button class="seg-btn" data-view="gantt" type="button" aria-pressed="false" title="时间轴[顺序]：每项活动单独一行">时间轴[顺序]</button>
           <button class="seg-btn" data-view="list" type="button" aria-pressed="false" title="近期活动列表：近一个月内结束及未来的活动">列表</button>
         </div>
       </div>
@@ -131,6 +126,9 @@
   <footer class="foot" id="foot"></footer>
 </main>
 
+<button class="back-today" id="backToday" type="button" aria-label="回到今天" title="回到今天" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 4"/></svg>
+</button>
 <button class="back-top" id="backTop" type="button" aria-label="回到顶部" title="回到顶部" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg>
 </button>

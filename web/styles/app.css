@@ -254,8 +254,6 @@ html.dark .sec-slider span{background:var(--n-700);}
 .sec-zh .cnt{font-family:var(--font-tech);font-size:12px;font-weight:500;color:var(--ink-secondary);font-variant-numeric:tabular-nums;letter-spacing:.02em;}
 .sec-zh .cnt:empty{display:none;}
 /* 实时读数：视野范围 / 列表范围，微文字，不占说明段落 */
-.sec-meta{margin:0 0 0 auto;font-family:var(--font-tech);font-size:12px;line-height:1.4;color:var(--ink-secondary);font-variant-numeric:tabular-nums;letter-spacing:.02em;white-space:nowrap;}
-.sec-meta:empty{display:none;}
 .sec-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;}
 
 /* 入场：块 → 箭头 → 字，各 300ms，错开 100ms，只播一次
@@ -384,8 +382,6 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
   display:grid;place-items:center;padding:0 0 2px;
 }
 @media (hover:hover){ .search-clear:hover{background:var(--surface-muted);color:var(--ink);} }
-#timelineCard.view-list #todayBtn{display:none;}
-
 .empty{padding:48px 12px 40px;text-align:center;color:var(--ink-secondary);font-size:14px;animation:ef-fade-in var(--d-base) var(--ease-exit) both;}
 .empty b{display:block;color:var(--ink);font-size:16px;font-weight:700;margin-bottom:8px;}
 .empty .btn{margin-top:16px;}
@@ -533,29 +529,7 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
 .r-meta .m-rel{font-family:var(--font-tech);font-size:12px;font-weight:500;color:var(--ink);}
 .r-meta .sep{color:var(--ink-tertiary);}
 
-/* 条目：位置即信息，左端对齐起始日，长度即持续时间 */
-.bar{
-  position:absolute;top:50%;transform:translateY(-50%);height:var(--bar-h);min-width:10px;
-  display:flex;align-items:center;padding:0 10px;z-index:2;cursor:pointer;overflow:hidden;
-  background:var(--surface-sunken);border-left:4px solid var(--cc,var(--ink));
-  color:var(--ink);font-size:12px;font-weight:500;white-space:nowrap;
-  transition:background var(--d-fast) var(--ease-standard);
-}
-.bar span{position:relative;z-index:1;overflow:hidden;text-overflow:ellipsis;font-family:var(--font-tech);}
-.bar.state-upcoming{background:var(--surface);border:1px dashed var(--line-strong);border-left:4px solid var(--cc,var(--ink));}
-.bar.state-ended{background:var(--surface-sunken);color:var(--ink-tertiary);border-left-color:var(--line-strong);}
-.bar.state-permanent{background:var(--surface-sunken);border-left:4px solid var(--cc,var(--ink));}
-.bar .bar-prog{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--ink) 6%,transparent);pointer-events:none;}
-/* 已过进度：底部一条信号黄细线，宽度正好停在今天线 */
-.bar .bar-prog::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--action);}
-.bar.clip-left{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px);mask-image:linear-gradient(90deg,transparent 0,#000 16px);}
-.bar.kind-open{-webkit-mask-image:linear-gradient(90deg,#000 0,#000 72%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 72%,transparent 100%);}
-.bar.kind-open.clip-left{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 72%,transparent 100%);
-                       mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 72%,transparent 100%);}
-@media (hover:hover){
-  .bar:hover{background:var(--surface-muted);}
-  .bar.state-upcoming:hover{background:var(--surface-sunken);}
-}
+/* 条目视觉已统一到 30-timeline.css 的 .sr-bar；旧 .bar 样式已移除 */
 
 /* ── 时间轴串行：无左侧列，信息直接长在条上 ─────────────── */
 .sr-head .g-track{flex:none;}
@@ -565,12 +539,6 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
 .sr-lane .g-track{transition:background-color var(--d-fast) var(--ease-standard);}
 .sr-lane:hover .g-track{background-color:color-mix(in srgb,var(--ink) 3%,transparent);}
 .sr-lane.sr-sub .g-track{display:flex;align-items:center;background-color:color-mix(in srgb,var(--ink) 2%,transparent);}
-.sr-sub-tag{
-  position:sticky;left:10px;z-index:3;flex:none;margin-left:10px;
-  display:inline-flex;align-items:center;height:20px;padding:0 6px;
-  font-family:var(--font-sans);font-size:11px;font-weight:500;letter-spacing:0;
-  color:var(--ink-tertiary);background:var(--surface);border:1px solid var(--line);white-space:nowrap;pointer-events:none;
-}
 .sr-bar{
   position:absolute;top:50%;transform:translateY(-50%);height:var(--bar-h);min-width:10px;z-index:2;cursor:pointer;
   --srbg:var(--surface-sunken);--srline:transparent;--srw:0px;--srink:var(--ink);--srrel:var(--control);--srrel-on:var(--on-control);
@@ -625,15 +593,7 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
 .sr-bar.sr-c4 .sr-in{padding:0;justify-content:center;gap:0;}
 .sr-bar.sr-c5 .sr-in{display:none;}
 
-/* 瞬时事件：菱形节点（已过=实心墨，当前=黄底墨描边，未到=空心，常驻=同心双环） */
-.sr-bar.sr-point{overflow:visible;z-index:3;}
-.sr-dot{
-  position:absolute;left:50%;top:50%;width:12px;height:12px;transform:translate(-50%,-50%) rotate(45deg);
-  background:var(--ink);pointer-events:none;
-}
-.sr-bar.sr-point.state-ongoing .sr-dot{background:var(--action);box-shadow:inset 0 0 0 1px var(--ink);}
-.sr-bar.sr-point.state-upcoming .sr-dot{background:var(--surface);box-shadow:inset 0 0 0 2px var(--ink-tertiary);}
-.sr-bar.sr-point.state-permanent .sr-dot{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px var(--surface),inset 0 0 0 6px var(--ink);}
+/* 瞬时事件：时间点图标（箭头 / ∞）统一在 30-timeline.css 定义 */
 .sr-note{
   position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);
   display:flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 4px;white-space:nowrap;color:var(--ink);
@@ -774,9 +734,23 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
 .tt-line .ico{width:14px;height:14px;color:var(--cc,var(--ink-secondary));}
 .tt-more{margin-top:8px;font-family:var(--font-tech);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-tertiary);}
 
-/* ── 页脚：微文字写真话 ─────────────────────────────────── */
+/* ── 页脚：数据出处 / 快捷键 / 版权与协议 ─────────────────── */
 .foot{margin-top:96px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-secondary);line-height:1.9;}
-.foot .keys{margin-top:6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.foot-main{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 32px;flex-wrap:wrap;}
+.foot-refs{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.foot .keys{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.foot-legal{
+  margin-top:14px;padding-top:11px;border-top:1px solid var(--line);
+  display:flex;flex-direction:column;gap:6px;
+  font-size:11px;line-height:1.8;color:var(--ink-tertiary);
+}
+.foot-legal p{margin:0;}
+.foot a{
+  color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;
+  text-decoration-color:var(--line-strong);
+  transition:color var(--d-fast) var(--ease-standard),text-decoration-color var(--d-fast) var(--ease-standard);
+}
+.foot a:hover{color:var(--ink);text-decoration-color:var(--ink);}
 .foot kbd{
   font-family:var(--font-tech);font-size:12px;height:20px;padding:0 6px;display:inline-flex;align-items:center;
   background:var(--surface-inverse);color:var(--ink-inverse);border-radius:var(--r-xs);
@@ -872,8 +846,6 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
 @media (max-width:820px){
   .ws-side{grid-template-columns:minmax(0,1fr);gap:32px;}
   .ws-side .radar{grid-template-columns:minmax(0,1fr);gap:24px;}
-  /* 窄屏下空格有限，子行标记让位给节点本身（更新类型图标与缩进已经能区分） */
-  .sr-sub-tag{display:none;}
 }
 @media (max-width:1024px){
   .hero-in{align-items:flex-start;flex-direction:column;gap:20px;}
@@ -901,8 +873,6 @@ html.dark .btn--light{background:var(--n-100);color:var(--n-900);}
   .sec-slider svg{width:18px;height:18px;}
   .sec-en{font-size:1rem;line-height:24px;}
   .sec-zh{font-size:1.5rem;}
-  /* 窄屏只留视野读数之外的控件：读数并入标题行下方会多占一行，直接收起 */
-  .sec-meta{display:none;}
   .search{max-width:none;flex:1 1 100%;}
   .seg-btn{padding-inline:9px;font-size:12px;gap:4px;}
   .tabs-wedge .seg-btn{padding:0 16px 0 8px;font-size:12px;}

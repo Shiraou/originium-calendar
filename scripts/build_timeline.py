@@ -67,6 +67,14 @@ PROVIDER_LABELS = {
     "akedata": "AKEData",
 }
 
+# 页脚「数据来源」的可点击地址。优先指向人类可读的页面，没有时指向公开 API 端点。
+PROVIDER_URLS = {
+    "biligame-calendar": "https://wiki.biligame.com/arknights/首页活动板块",
+    "hypergryph-announce": "https://ak-webview.hypergryph.com/api/game/bulletinList?target=IOS",
+    "ef-cal": "https://ef-cal.mogujun.icu/",
+    "akedata": "https://www.akedata.wiki/?plugin=v3_activity",
+}
+
 # 网址由 url 字段单独承载，详情页不再展示链接。这里把备注里的网址连同紧邻的
 # 「来源标签」一起剔除，否则删掉网址后会留下「公告：」「卡池横幅来源：」这类断尾。
 # 不能用 \S+ 一路吞到下一个空格——那会把网址后「；活动于……」的中文描述一起吞掉。
@@ -148,6 +156,10 @@ def build_payload() -> dict:
             sources.append({
                 "gameName": name,
                 "labels": [PROVIDER_LABELS.get(pid, pid) for pid in used],
+                "links": [
+                    {"label": PROVIDER_LABELS.get(pid, pid), "url": PROVIDER_URLS.get(pid, "")}
+                    for pid in used
+                ],
             })
 
         for ev in snapshot_events:

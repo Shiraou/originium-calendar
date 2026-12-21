@@ -76,23 +76,7 @@ html.dark .sec-slider span{background:#d9d9d9;}
 /* 右栏「近期关注」使用同一套标准尺寸，覆盖 app.css 的旧缩小值 */
 .ws-side .sec-en{font-size:2.25rem;line-height:32px;}
 .ws-side .sec-zh{font-size:3rem;}
-/* 右侧读数与控件：靠右、底端对齐 */
-.sec-meta{
-  grid-column:2;
-  justify-self:end;
-  align-self:end;
-  margin:0;
-  padding-bottom:5px;
-  font-family:var(--font-tech);
-  font-size:12px;
-  line-height:1.4;
-  font-weight:500;
-  color:var(--ink-secondary);
-  font-variant-numeric:tabular-nums;
-  letter-spacing:.02em;
-  white-space:nowrap;
-}
-.sec-meta:empty{display:none;}
+/* 右侧控件：靠右、底端对齐 */
 .sec-tools{
   grid-column:3;
   justify-self:end;
@@ -121,17 +105,17 @@ html.dark .sec-slider span{background:#d9d9d9;}
 @media (max-width:1210px) and (min-width:1101px){
   .ws-main .sec-head{grid-template-columns:minmax(0,1fr) auto;}
   .ws-main .sec-title{grid-column:1 / -1;}
-  .ws-main .sec-meta{grid-column:1;justify-self:end;}
   .ws-main .sec-tools{grid-column:2;}
 }
 @media (max-width:840px){
   .ws-main .sec-head{grid-template-columns:minmax(0,1fr) auto;}
   .ws-main .sec-title{grid-column:1 / -1;}
-  .ws-main .sec-meta{grid-column:1;justify-self:end;}
   .ws-main .sec-tools{grid-column:2;}
 }
-@media (max-width:640px){
-  .sec-meta{display:none;}
+/* 分节标题上方留白：两栏首节与上方模块之间保留呼吸，避免标题顶到边界 */
+#timelineCard.sec,#radarCard.sec{padding-top:24px;}
+@media (max-width:1100px){
+  #radarCard.sec{padding-top:20px;}
 }
 
 /* ── 筛选条：宽屏一行左右对称；按宽度渐进拆行，拆行后一律左对齐 ── */

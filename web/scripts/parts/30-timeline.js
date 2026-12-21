@@ -103,7 +103,7 @@ function mountTimeline(list){
   paintTimeline(true);
   if (targetDate) scrollToDate(targetDate, false);
   else if (prevView === null || prevView === 'list') scrollToToday(false);
-  $('#todayBtn').disabled = false;
+  syncBackToday();
 }
 
 function timelineViewRange(){
@@ -149,6 +149,32 @@ function scrollToToday(animate){
   setScrollX(timelineMount.G.todayX - viewW * 0.35, animate);
 }
 
+/* ── 回到今天：横向滚动偏离今天时浮出，样式与回到顶部共用 ──── */
+function syncBackToday(){
+  var btn = document.getElementById('backToday');
+  if (!btn) return;
+  var show = false;
+  if (timelineMount && state.view !== 'list' &&
+      !document.documentElement.classList.contains('is-booting')) {
+    var sc = $('#ganttScroll');
+    var viewW = Math.max(120, sc.clientWidth - timelineMount.labelW);
+    var max = Math.max(0, sc.scrollWidth - sc.clientWidth);
+    var target = Math.max(0, Math.min(max, timelineMount.G.todayX - viewW * 0.35));
+    show = Math.abs(sc.scrollLeft - target) > Math.max(60, viewW * 0.12);
+  }
+  if (btn.hidden === show) btn.hidden = !show;
+}
+
+function initBackToday(){
+  var btn = document.getElementById('backToday');
+  if (!btn) return;
+  btn.addEventListener('click', function(){ scrollToToday(true); });
+  var sc = $('#ganttScroll');
+  if (sc) sc.addEventListener('scroll', syncBackToday, { passive: true });
+  window.addEventListener('resize', syncBackToday, { passive: true });
+  syncBackToday();
+}
+
 function scrollToDate(d, animate){
   if (!timelineMount) return;
   var sc = $('#ganttScroll');
@@ -164,7 +190,7 @@ function paintTimeline(force){
   var sc = $('#ganttScroll'), gantt = $('#gantt');
   var V = timelineViewRange();
   syncGanttWidth(m, gantt);
-  if (!force && V.sig === m.sig) { updateTimelineHint(V); return; }
+  if (!force && V.sig === m.sig) return;
   m.sig = V.sig;
   var G = m.G;
   var t0 = G.vsMs + (V.px0 / G.dw) * DAY;
@@ -173,7 +199,7 @@ function paintTimeline(force){
   if (m.view === 'serial') paintSerial(visList, G, V, t0, t1);
   else paintGantt(visList, G, V, t0, t1);
   gantt.classList.toggle('is-scrolled', sc.scrollLeft > 2);
-  updateTimelineHint(V);
+  syncBackToday();
 }
 
 /* ── 表头：竖轨(TYPE) + 轴条/日格 + 日期锚 + 视野内引线 ────── */
@@ -213,6 +239,81 @@ function headHtml(G, labelW, V, noRail){
   return h;
 }
 
+/* ── 时间点图标：均沿用 .ico 组件规范（24×24 / currentColor） ── */
+/* 通用时间点：向右下的粗箭头（stroke 3，比常规图标更重一口） */
+function tlPointIcon(){
+  return '<svg class="ico ico-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">' +
+    '<path d="M6 6l12 12"/><path d="M18 10v8h-8"/></svg>';
+}
+/* 常驻时间点：无穷符号 ∞，表达「无限期 / 长期开放」 */
+function tlPermanentIcon(){
+  return '<svg class="ico ico-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">' +
+    '<path d="M12 12c-1.5-2-3-3.5-5-3.5a3.5 3.5 0 1 0 0 7c2 0 3.5-1.5 5-3.5 1.5 2 3 3.5 5 3.5a3.5 3.5 0 1 0 0-7c-2 0-3.5 1.5-5 3.5z"/></svg>';
+}
+
+/* ── 统一的条目渲染：串行泳道与并行单行都调用它 ──────────────
+   时间条、时间点的样式只有这一套标准，避免并行另起一套。
+   ctx = { vsMs, veMs, dw, W, todayX, t0 }。 */
+function tlBarHtml(e, ctx){
+  var vsMs = ctx.vsMs, veMs = ctx.veMs, dw = ctx.dw, W = ctx.W;
+  var todayX = ctx.todayX, t0 = ctx.t0;
+  var sT = e.s.getTime();
+  var eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
+  var clipped = sT < t0 - 1;
+  var zero = !!e.e && eT <= sT;
+  var left = (sT - vsMs) / DAY * dw;
+  var width = (eT - sT) / DAY * dw;
+  /* 常驻、零时长更新、极短限时都收敛成时间点，串行/并行判定一致 */
+  var pointLike = zero || e.kind === 'permanent' || (e.kind === 'timed' && !clipped && width < 44);
+  if (e.kind === 'open') {
+    width = Math.max(14, (veMs - sT) / DAY * dw - 6);
+  } else if (width < 10 && !pointLike) {
+    left = left + width / 2 - 5;
+    width = 10;
+  }
+  var urgent = isUrgent(e);
+  var cat = catOf(e);
+  var key = catKey(cat);
+  var cls = 'sr-bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind + (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '');
+
+  if (pointLike) {
+    var cx = left + Math.max(0, width) / 2;
+    var zLeft = Math.max(0, Math.min(W - 10, cx - 5));
+    var when = zero ? fmtMDHM(e.s) : (e.kind === 'permanent' ? (fmtMDHM(e.s) + ' 起') : (fmtMDHM(e.s) + ' → ' + fmtMDHM(e.e)));
+    var relFull = e.status === 'ended' ? '已结束' : relLabel(e);
+    var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
+    /* 时间点只保留符号：更新=箭头，常驻=∞；不再附加文字方框 */
+    var pointIco = (e.kind === 'permanent') ? tlPermanentIcon() : tlPointIcon();
+    return '<div class="' + cls + ' sr-point" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
+      pointIco +
+      '<div class="sr-note"><span class="sr-note-in">' +
+        '<span class="sr-ico">' + catIcon(cat) + '</span>' +
+        '<span class="sr-name">' + esc(e.title) + '</span>' +
+        '<span class="sr-when">' + esc(when) + '</span>' +
+        '<span class="sr-rel"><span class="sr-full">' + esc(relFull) + '</span><span class="sr-mini">' + esc(relMiniTxt) + '</span></span>' +
+      '</span></div>' +
+    '</div>';
+  }
+
+  var realW = Math.max(10, width);
+  var progW = null;
+  if (e.status === 'ongoing' && e.e) {
+    progW = Math.max(0, Math.min(realW, todayX - left));
+  } else if (e.status === 'ended') {
+    progW = realW; // 已结束按 100% 铺满底缘信号黄进度
+  }
+  var rel = e.status === 'ended' ? '已结束' : relLabel(e);
+  var mini = e.status === 'ended' ? '已结束' : relMini(e);
+  return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
+    '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
+    '<div class="sr-in">' +
+      '<span class="sr-ico">' + catIcon(cat) + '</span>' +
+      '<span class="sr-name">' + esc(e.title) + '</span>' +
+      '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
+    '</div>' +
+  '</div>';
+}
+
 /* ── 并行视图 ───────────────────────────────────────────────── */
 function paintGantt(visList, G, V, t0, t1){
   var gantt = $('#gantt');
@@ -249,47 +350,13 @@ function paintGantt(visList, G, V, t0, t1){
       var isSub = attachedIds.has(e.id);
       var cat = catOf(e);
       var key = catKey(cat);
-      var sT = e.s.getTime();
-      var eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
-      var clipped = sT < t0 - 1;
-      var left = (sT - vsMs) / DAY * dw;
-      var width = (eT - sT) / DAY * dw;
-      /* 常驻和零时长条目只占开始时刻的一个时间节点 */
-      if (e.kind === 'open') {
-        width = Math.max(14, (veMs - sT) / DAY * dw - 6);
-      } else if (width < 10) {
-        left = left + width / 2 - 5;
-        width = 10;
-      }
-      var realW = Math.max(10, width);
-      var tail = e.e ? (fmtMDHM(e.e) + ' 截止') : (e.status === 'permanent' ? (fmtMDHM(e.s) + ' 起') : '长期开放');
-      /* 并行条与串行条共用 ItemSlot 结构（sr-bar/sr-bg/sr-in），仅额外保留条内截止时间 */
-      var progW = null;
-      if (e.status === 'ongoing' && e.e) {
-        progW = Math.max(0, Math.min(realW, todayX - left));
-      } else if (e.status === 'ended') {
-        progW = realW; // 已结束按 100% 铺满底缘信号黄进度
-      }
-      var rel = e.status === 'ended' ? '已结束' : relLabel(e);
-      var mini = e.status === 'ended' ? '已结束' : relMini(e);
-      var urgent = isUrgent(e);
-      var cls = 'sr-bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind +
-        (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '');
+      /* 时间条/时间点完全复用串行的 tlBarHtml，不再保留并行的第二套渲染 */
+      var barCtx = { vsMs: vsMs, veMs: veMs, dw: dw, W: W, todayX: todayX, t0: t0 };
       h += '<div class="g-row g-item cat-' + key + ' st-' + e.status + (isSub ? ' g-sub' : '') + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '">' +
         '<div class="g-label">' +
           '<div class="r-head"><span class="r-ico">' + catIcon(cat) + '</span><span class="r-title"><span class="r-txt" title="' + esc(e.title) + '">' + (isSub ? '<span class="r-branch">↳</span>' : '') + esc(e.title) + '</span></span></div>' +
         '</div>' +
-        '<div class="g-track" style="width:' + W + 'px">' +
-          '<div class="' + cls + '" data-i="' + e.idx + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
-            '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
-            '<div class="sr-in">' +
-              '<span class="sr-ico">' + catIcon(cat) + '</span>' +
-              '<span class="sr-name">' + esc(e.title) + '</span>' +
-              '<span class="sr-when">' + esc(tail) + '</span>' +
-              '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
+        '<div class="g-track" style="width:' + W + 'px">' + tlBarHtml(e, barCtx) + '</div>' +
       '</div>';
     }
   }
@@ -308,59 +375,9 @@ function paintSerial(visList, G, V, t0, t1){
   /* 竖轨合并：相邻同类行只在该组首行显示图标+竖排类型名；「更新」在竖轨上并入「活动」 */
   var railPrev = null;
 
-  var barOf = function (e) {
-    var sT = e.s.getTime();
-    var eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
-    var clipped = sT < t0 - 1;
-    var zero = !!e.e && eT <= sT;
-    var left = (sT - vsMs) / DAY * dw;
-    var width = (eT - sT) / DAY * dw;
-    /* 常驻活动与零时长更新节点：菱形节点 + 说明标签 */
-    var pointLike = zero || e.kind === 'permanent' || (e.kind === 'timed' && !clipped && width < 44);
-    if (e.kind === 'open') {
-      width = Math.max(14, (veMs - sT) / DAY * dw - 6);
-    } else if (width < 10 && !pointLike) {
-      left = left + width / 2 - 5;
-      width = 10;
-    }
-    var urgent = isUrgent(e);
-    var cat = catOf(e);
-    var key = catKey(cat);
-    var cls = 'sr-bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind + (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '');
-    if (pointLike) {
-      var cx = left + Math.max(0, width) / 2;
-      var zLeft = Math.max(0, Math.min(W - 10, cx - 5));
-      var when = zero ? fmtMDHM(e.s) : (e.kind === 'permanent' ? (fmtMDHM(e.s) + ' 起') : (fmtMDHM(e.s) + ' → ' + fmtMDHM(e.e)));
-      var relFull = e.status === 'ended' ? '已结束' : relLabel(e);
-      var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
-      return '<div class="' + cls + ' sr-point" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
-        '<i class="sr-dot"></i>' +
-        '<div class="sr-note"><span class="sr-note-in">' +
-          '<span class="sr-ico">' + catIcon(cat) + '</span>' +
-          '<span class="sr-name">' + esc(e.title) + '</span>' +
-          '<span class="sr-when">' + esc(when) + '</span>' +
-          '<span class="sr-rel"><span class="sr-full">' + esc(relFull) + '</span><span class="sr-mini">' + esc(relMiniTxt) + '</span></span>' +
-        '</span></div>' +
-      '</div>';
-    }
-    var realW = Math.max(10, width);
-    var progW = null;
-    if (e.status === 'ongoing' && e.e) {
-      progW = Math.max(0, Math.min(realW, todayX - left));
-    } else if (e.status === 'ended') {
-      progW = realW; // 已结束按 100% 铺满底缘信号黄进度
-    }
-    var rel = e.status === 'ended' ? '已结束' : relLabel(e);
-    var mini = e.status === 'ended' ? '已结束' : relMini(e);
-    return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
-      '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
-      '<div class="sr-in">' +
-        '<span class="sr-ico">' + catIcon(cat) + '</span>' +
-        '<span class="sr-name">' + esc(e.title) + '</span>' +
-        '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
-      '</div>' +
-    '</div>';
-  };
+  /* 时间条/时间点与并行共用 tlBarHtml 唯一实现 */
+  var barCtx = { vsMs: vsMs, veMs: veMs, dw: dw, W: W, todayX: todayX, t0: t0 };
+  var barOf = function (e) { return tlBarHtml(e, barCtx); };
 
   var hier = updateHierarchy(visList);
   var childMap = hier.childMap, attachedIds = hier.attachedIds;
@@ -388,7 +405,6 @@ function paintSerial(visList, G, V, t0, t1){
     return '<div class="g-row sr-lane' + (opts.sub ? ' sr-sub' : '') + ' cat-' + key + '">' +
         tlRailCatHtml(railCat, railBlank) +
         '<div class="g-track" style="width:' + W + 'px">' +
-          (opts.tag ? '<span class="sr-sub-tag">↳ 更新</span>' : '') +
           evs.map(barOf).join('') +
         '</div>' +
       '</div>';
@@ -429,7 +445,7 @@ function paintSerial(visList, G, V, t0, t1){
           laneEvs.forEach(function (e) {
             var kids = childMap.get(e.id);
             if (!kids || !kids.length) return;
-            lanesOf(kids).forEach(function (kevs, ki) { h += laneHtml(kevs, { sub: true, tag: ki === 0 }); });
+            lanesOf(kids).forEach(function (kevs) { h += laneHtml(kevs, { sub: true }); });
           });
         });
       });
@@ -485,30 +501,6 @@ function layoutSerialBars(gantt, px0, px1){
       });
     }
 
-    /* 更新节点标志：贴到本行第一个时间点标志（菱形/圆点）之前；被条/说明牌压住就收起 */
-    var tagEl = row.querySelector('.sr-sub-tag');
-    if (tagEl) {
-      var tagW = tagEl.offsetWidth;
-      if (tagW > 0 && info && info.length) {
-        var first = info.reduce(function (a, b) { return b.x < a.x ? b : a; }, info[0]);
-        var tagL = first.x - 5 - tagW - 5, tagR = tagL + tagW;
-        var hitTag = bars.some(function (x) { return x.l < tagR + 4 && x.l + x.w > tagL - 4; });
-        if (!hitTag) {
-          hitTag = info.some(function (p) {
-            var isLeft = p.b.classList.contains('sr-left');
-            var nl = isLeft ? (p.x - 13 - p.w) : (p.x - 5);
-            var nr = nl + p.w + (isLeft ? 5 : 18);
-            return nl < tagR + 4 && nr > tagL - 4;
-          });
-        }
-        if (tagL < px0 + 4) hitTag = true; // 会被竖轨遮住
-        tagEl.classList.toggle('is-tucked', hitTag);
-        if (!hitTag) tagEl.style.left = tagL.toFixed(1) + 'px';
-      } else {
-        tagEl.classList.add('is-tucked');
-      }
-    }
-
     if (!bars.length) return;
     bars.forEach(function (x) {
       var b = x.b;
@@ -560,3 +552,6 @@ function layoutSerialBars(gantt, px0, px1){
     bar.classList.add(next);
   });
 }
+
+/* 顶层语句在 app.js 拼接完成后执行 */
+initBackToday();

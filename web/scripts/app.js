@@ -525,7 +525,6 @@ function renderTimeline() {
   const list = visibleTimed();
   const isGantt = state.view === 'gantt' || state.view === 'serial';
   const viewList = isGantt ? list : list.filter(inRecentList);
-  const hiddenRecent = list.length - viewList.length;
   $('#timelineTag').textContent = `${viewList.length} 项`;
   $('#timelineCard').classList.toggle('view-list', !isGantt);
   $$('#viewSeg .seg-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
@@ -539,8 +538,6 @@ function renderTimeline() {
     $('#timelineEmpty').innerHTML = `<b>${q ? `没有找到「${esc(q)}」` : '当前筛选下没有活动'}</b>` +
       (hasFilter() ? '放宽筛选条件，或点下面的按钮重置。' : '数据源暂时没有可展示的排期。') +
       (hasFilter() ? `<div><button class="btn btn--sm" type="button" data-reset="1">清除筛选</button></div>` : '');
-    $('#timelineHint').textContent = '暂无内容';
-    $('#todayBtn').disabled = true;
     return;
   }
   if (!isGantt && !viewList.length) {
@@ -552,8 +549,6 @@ function renderTimeline() {
     $('#timelineEmpty').innerHTML = `<b>近一个月内没有活动</b>` +
       `当前筛选有 ${list.length} 项更早记录，切到时间轴可查看。` +
       `<div><button class="btn btn--sm" type="button" data-view-serial="1">切到时间轴</button></div>`;
-    $('#timelineHint').textContent = '仅显示近一月';
-    $('#todayBtn').disabled = true;
     return;
   }
   $('#timelineEmpty').hidden = true;
@@ -565,8 +560,7 @@ function renderTimeline() {
     timelineMount = null;
     $('#ganttScroll').hidden = true; $('#gantt').innerHTML = '';
     $('#listView').hidden = false;
-    $('#todayBtn').disabled = true;
-    renderList(viewList, hiddenRecent);
+    renderList(viewList);
   }
 }
 
@@ -593,69 +587,8 @@ function timelineDomain() {
   return { vsMs, veMs, totalDays, dw, W, todayX: (NOW.getTime() - vsMs) / DAY * dw };
 }
 
-function setScrollX(x, animate) {
-  const sc = $('#ganttScroll');
-  const max = Math.max(0, sc.scrollWidth - sc.clientWidth);
-  const to = Math.max(0, Math.min(max, x));
-  if (scrollAnim) cancelAnimationFrame(scrollAnim);
-  const from = sc.scrollLeft;
-  if (!animate || reducedMotion() || Math.abs(to - from) > 2600) {
-    sc.scrollLeft = to;
-    if (timelineMount) paintTimeline(true);
-    return;
-  }
-  const t0 = performance.now(), dur = 300;
-  const step = (now) => {
-    const k = Math.min(1, (now - t0) / dur);
-    const ease = 1 - Math.pow(1 - k, 3);
-    sc.scrollLeft = from + (to - from) * ease;
-    if (k < 1) scrollAnim = requestAnimationFrame(step);
-    else { scrollAnim = 0; paintTimeline(true); }
-  };
-  scrollAnim = requestAnimationFrame(step);
-}
-function scrollToToday(animate) {
-  if (!timelineMount) return;
-  const sc = $('#ganttScroll');
-  const viewW = Math.max(120, sc.clientWidth - timelineMount.labelW);
-  setScrollX(timelineMount.G.todayX - viewW * 0.35, animate);
-}
-function scrollToDate(d, animate) {
-  if (!timelineMount) return;
-  const sc = $('#ganttScroll');
-  const G = timelineMount.G;
-  const viewW = Math.max(120, sc.clientWidth - timelineMount.labelW);
-  const x = (startOfDay(d).getTime() - G.vsMs) / DAY * G.dw;
-  setScrollX(x - viewW * 0.12, animate);
-}
 
-function mountTimeline(list) {
-  const gantt = $('#gantt');
-  const isSerial = state.view === 'serial';
-  const labelW = isSerial ? 0 : (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--label-w')) || 280);
-  const prevView = timelineMount ? timelineMount.view : null;
-  const G = timelineDomain();
-  gantt.style.setProperty('--dw', G.dw + 'px');
-  gantt.style.width = (labelW + G.W) + 'px';
-  timelineMount = { view: state.view, list, labelW, G, sig: '' };
 
-  /* 先画一次让容器有内容可滚动，再定位：首次挂载定位到今天，日历选日定位到所选日期 */
-  const targetDate = pendingDate;
-  pendingDate = null;
-  paintTimeline(true);
-  if (targetDate) scrollToDate(targetDate, false);
-  else if (prevView === null || prevView === 'list') scrollToToday(false);
-  $('#todayBtn').disabled = false;
-}
-
-function timelineViewRange() {
-  const m = timelineMount, sc = $('#ganttScroll'), G = m.G;
-  const viewW = Math.max(60, sc.clientWidth - m.labelW);
-  const px0 = sc.scrollLeft, px1 = sc.scrollLeft + viewW;
-  const i0 = Math.max(0, Math.min(G.totalDays - 1, Math.floor(px0 / G.dw)));
-  const i1 = Math.max(i0, Math.min(G.totalDays - 1, Math.ceil(px1 / G.dw)));
-  return { px0, px1, viewW, i0, i1, sig: i0 + ':' + i1 };
-}
 
 const eventInRange = (e, t0, t1) => {
   const s = e.s.getTime();
@@ -665,73 +598,9 @@ const eventInRange = (e, t0, t1) => {
   return e.e.getTime() >= t0;
 };
 
-function paintTimeline(force) {
-  const m = timelineMount;
-  if (!m) return;
-  const sc = $('#ganttScroll'), gantt = $('#gantt');
-  const V = timelineViewRange();
-  syncGanttWidth(m, gantt);
-  if (!force && V.sig === m.sig) { updateTimelineHint(V); return; }
-  m.sig = V.sig;
-  const G = m.G;
-  const t0 = G.vsMs + (V.px0 / G.dw) * DAY;
-  const t1 = G.vsMs + (V.px1 / G.dw) * DAY;
-  const visList = m.list.filter((e) => eventInRange(e, t0, t1));
-  if (m.view === 'serial') paintSerial(visList, G, V, t0, t1);
-  else paintGantt(visList, G, V, t0, t1);
-  gantt.classList.toggle('is-scrolled', sc.scrollLeft > 2);
-  updateTimelineHint(V);
-}
 /* 窗口缩放后同步总宽 */
-function syncGanttWidth(m, gantt) {
-  const want = m.labelW + m.G.W;
-  if (Math.abs((parseFloat(gantt.style.width) || 0) - want) > 0.5) gantt.style.width = want + 'px';
-}
-
-function updateTimelineHint(V) {
-  const m = timelineMount;
-  if (!m) return;
-  const G = m.G;
-  const a = new Date(G.vsMs + V.i0 * DAY), b = new Date(G.vsMs + V.i1 * DAY);
-  $('#timelineHint').textContent = `视野 ${fmtMD(a)} → ${fmtMD(b)}`;
-}
 
 /* 表头：轴条 + 日号 + 日期锚；只生成视野内的格子与引线 */
-function headHtml(G, labelW, V) {
-  const { vsMs, dw, W } = G;
-  const todayStart = startOfDay(NOW).getTime();
-  let ov = '';
-  const anchors = [];
-  for (let i = V.i0; i <= V.i1; i++) {
-    const d = new Date(vsMs + i * DAY);
-    if (i === 0 || gameDay(d) === 1) anchors.push({ i, d, today:d.getTime() === todayStart });
-  }
-  const ti = Math.round((todayStart - vsMs) / DAY);
-  if (ti >= V.i0 && ti <= V.i1 && !anchors.some((a) => a.i === ti)) {
-    anchors.push({ i: ti, d: new Date(todayStart), today:true });
-  }
-  anchors.sort((a, b) => a.i - b.i);
-  anchors.forEach((a) => { ov += `<i class="ov-lead" style="left:${a.i * dw}px"></i>`; });
-
-  const anchorIdx = new Set(anchors.map((a) => a.i));
-  let h = `<div class="g-overlay" style="left:${labelW}px;width:${W}px">${ov}</div>`;
-  h += `<div class="g-row g-head">` +
-       (labelW ? `<div class="g-label head-label">// 活动</div>` : '') +
-       `<div class="g-track head-track" style="width:${W}px"><div class="axis"></div>`;
-  const step = Math.max(1, Math.ceil(22 / dw));
-  for (let i = V.i0; i <= V.i1; i++) {
-    if (anchorIdx.has(i)) continue;
-    if (i % step !== 0) continue;
-    const d = new Date(vsMs + i * DAY);
-    const wk = gameDayOfWeek(d) === 0 || gameDayOfWeek(d) === 6;
-    h += `<div class="t-day${wk ? ' wk' : ''}" style="left:${i * dw}px;width:${dw}px">${gameDay(d)}</div>`;
-  }
-  anchors.forEach((a) => {
-    h += `<div class="t-anchor${a.today ? ' is-today' : ''}" style="left:${a.i * dw}px">${fmtMD(a.d)}</div>`;
-  });
-  h += `</div></div>`;
-  return h;
-}
 
 function groupMini(rows) {
   const cnt = { ongoing:0, upcoming:0, ended:0 };
@@ -744,264 +613,13 @@ const groupName = (g, rows) =>
 
 const EMPTY_VIEW_TEXT = '// 此时间段无活动 · 滚轮左右平移';
 
-function paintGantt(visList, G, V, t0, t1) {
-  const gantt = $('#gantt');
-  const labelW = timelineMount.labelW;
-  const { vsMs, veMs, dw, W, todayX } = G;
-
-  let h = headHtml(G, labelW, V);
-  if (!visList.length) {
-    h += `<div class="g-row g-none"><div class="g-label"><span class="head-label">${EMPTY_VIEW_TEXT}</span></div>` +
-         `<div class="g-track" style="width:${W}px"></div></div>`;
-  }
-
-  const { childMap, attachedIds } = updateHierarchy(visList);
-  const byStart = (a, b) => (a.s - b.s) || ((a.e || a.s) - (b.e || b.s));
-  const groups = DATA.games.map((g) => ({ g, rows: visList.filter((e) => e.game === g.id) })).filter((x) => x.rows.length);
-
-  for (const { g, rows } of groups) {
-    const ordered = [];
-    rows.filter((e) => !attachedIds.has(e.id)).sort(byStart).forEach((e) => {
-      ordered.push(e);
-      const kids = childMap.get(e.id);
-      if (kids) kids.slice().sort(byStart).forEach((k) => ordered.push(k));
-    });
-    h += `<div class="g-row g-group"><div class="g-label">${groupName(g, rows)}</div>` +
-      `<div class="g-track" style="width:${W}px"></div></div>`;
-
-    for (const e of ordered) {
-      const isSub = attachedIds.has(e.id);
-      const key = catKey(catOf(e));
-      const sT = e.s.getTime();
-      const eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
-      const clipped = sT < t0 - 1;
-      let left = (sT - vsMs) / DAY * dw;
-      let width = (eT - sT) / DAY * dw;
-      // 常驻和已结束的零时长条目一样，只占开始时刻的一个时间节点
-      if (e.kind === 'open') {
-        width = Math.max(14, (veMs - sT) / DAY * dw - 6);
-      } else if (width < 10) {
-        left = left + width / 2 - 5;
-        width = 10;
-      }
-      let txt = '';
-      if (width >= 86 && e.status !== 'ended') txt = relLabel(e);
-      else if (width >= 130 && e.status === 'ended') txt = '已结束';
-      const tail = e.e ? `${fmtMDHM(e.e)} 截止` : (e.status === 'permanent' ? `${fmtMDHM(e.s)} 起` : '长期开放');
-      let progW = null;
-      if (e.status === 'ongoing' && e.e) {
-        progW = Math.max(0, Math.min(width, todayX - left));
-      }
-      const urgent = isUrgent(e);
-      h += `<div class="g-row g-item cat-${key} st-${e.status}${isSub ? ' g-sub' : ''}" data-i="${e.idx}" tabindex="0" role="button" aria-label="${esc(eventAccessibleName(e))}">
-        <div class="g-label">
-          <div class="r-head"><span class="r-ico">${catIcon(catOf(e))}</span><span class="r-title"><span class="r-txt" title="${esc(e.title)}">${isSub ? '<span class="r-branch">↳</span>' : ''}${esc(e.title)}</span></span></div>
-          <div class="r-meta"><span class="m-rel">${esc(relLabel(e))}</span><span class="sep">·</span><span>${esc(catOf(e))}</span>${tail ? `<span class="sep">·</span><span class="num">${tail}</span>` : ''}</div>
-        </div>
-        <div class="g-track" style="width:${W}px">
-          <div class="bar cat-${key} state-${e.status} kind-${e.kind}${clipped ? ' clip-left' : ''}${urgent ? ' urgent' : ''}" data-i="${e.idx}"
-               style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px">${progW !== null ? `<i class="bar-prog" style="width:${progW.toFixed(1)}px"></i>` : ''}${txt ? `<span>${esc(txt)}</span>` : ''}</div>
-        </div>
-      </div>`;
-    }
-  }
-
-  gantt.innerHTML = h + `<div class="today-line g-today" style="left:${(labelW + todayX).toFixed(1)}px"></div>`;
-}
 
 /* ============ 时间轴串行 ============ */
-function paintSerial(visList, G, V, t0, t1) {
-  const gantt = $('#gantt');
-  const { vsMs, veMs, dw, W, todayX } = G;
-
-  let h = headHtml(G, 0, V);
-
-  const barOf = (e) => {
-    const sT = e.s.getTime();
-    const eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
-    const clipped = sT < t0 - 1;
-    const zero = !!e.e && eT <= sT;
-    let left = (sT - vsMs) / DAY * dw;
-    let width = (eT - sT) / DAY * dw;
-    // 常驻活动与零时长更新节点采用同一套时间节点式展示（菱形节点 + 说明标签）
-    const pointLike = zero || e.kind === 'permanent' || (e.kind === 'timed' && !clipped && width < 44);
-    if (e.kind === 'open') {
-      width = Math.max(14, (veMs - sT) / DAY * dw - 6);
-    } else if (width < 10 && !pointLike) {
-      left = left + width / 2 - 5;
-      width = 10;
-    }
-    const urgent = isUrgent(e);
-    const cat = catOf(e);
-    const key = catKey(cat);
-    const cls = `sr-bar cat-${key} state-${e.status} kind-${e.kind}${clipped ? ' clip-left' : ''}${urgent ? ' urgent' : ''}`;
-    if (pointLike) {
-      const cx = left + Math.max(0, width) / 2;
-      const zLeft = Math.max(0, Math.min(W - 10, cx - 5));
-      const when = zero ? fmtMDHM(e.s) : (e.kind === 'permanent' ? `${fmtMDHM(e.s)} 起` : `${fmtMDHM(e.s)} → ${fmtMDHM(e.e)}`);
-      return `<div class="${cls} sr-point" data-i="${e.idx}" tabindex="0" role="button" aria-label="${esc(eventAccessibleName(e))}" style="left:${zLeft.toFixed(1)}px;width:10px">
-        <i class="sr-dot"></i>
-        <div class="sr-note">
-          <span class="sr-ico">${catIcon(cat)}</span>
-          <span class="sr-name">${esc(e.title)}</span>
-          <span class="sr-cat">${esc(cat)}</span>
-          <span class="sr-when">${esc(when)}</span>
-          <span class="sr-rel">${esc(relLabel(e))}</span>
-        </div>
-      </div>`;
-    }
-    let progW = null;
-    if (e.status === 'ongoing' && e.e) {
-      progW = Math.max(0, Math.min(width, todayX - left));
-    }
-    return `<div class="${cls}" data-i="${e.idx}" tabindex="0" role="button" aria-label="${esc(eventAccessibleName(e))}" style="left:${left.toFixed(1)}px;width:${width.toFixed(1)}px">
-      <i class="sr-bg">${progW !== null ? `<i class="bar-prog" style="width:${progW.toFixed(1)}px"></i>` : ''}</i>
-      <div class="sr-in">
-        <span class="sr-ico">${catIcon(cat)}</span>
-        <span class="sr-name">${esc(e.title)}</span>
-        <span class="sr-cat">${esc(cat)}</span>
-        <span class="sr-rel"><span class="sr-full">${esc(relLabel(e))}</span><span class="sr-mini">${esc(relMini(e))}</span></span>
-      </div>
-    </div>`;
-  };
-
-  const { childMap, attachedIds } = updateHierarchy(visList);
-  const byStart = (a, b) => (a.s - b.s) || ((a.e || a.s) - (b.e || b.s));
-  const lanesOf = (items) => {
-    const lanes = [];
-    items.slice().sort(byStart).forEach((e) => {
-      const st = e.s.getTime();
-      const en = e.e ? e.e.getTime() : Infinity;
-      let lane = lanes.find((L) => L.end <= st);
-      if (!lane) { lane = { end: -Infinity, items: [] }; lanes.push(lane); }
-      lane.items.push(e);
-      lane.end = Math.max(lane.end, en);
-    });
-    return lanes.map((L) => L.items);
-  };
-  const laneHtml = (evs, opts = {}) => `<div class="g-row sr-lane${opts.sub ? ' sr-sub' : ''}">
-        <div class="g-track" style="width:${W}px">
-          ${opts.tag ? '<span class="sr-sub-tag">↳ 更新节点</span>' : ''}
-          ${evs.map(barOf).join('')}
-        </div>
-      </div>`;
-
-  for (const g of DATA.games) {
-    const rows = visList.filter((e) => e.game === g.id);
-    if (!rows.length) continue;
-    h += `<div class="g-row sr-group"><div class="sr-group-in">${groupName(g, rows)}</div></div>`;
-
-    CAT_LABELS.forEach((cat) => {
-      if (cat === '更新') {
-        const upd = rows.filter((e) => catOf(e) === '更新' && !attachedIds.has(e.id));
-        if (!upd.length) return;
-        lanesOf(upd).forEach((evs) => { h += laneHtml(evs); });
-        return;
-      }
-      const main = rows.filter((e) => catOf(e) === cat && !attachedIds.has(e.id));
-      if (!main.length) return;
-
-      const series = new Map();
-      main.forEach((e) => {
-        const key = e.seriesKey || titleNorm(e.title);
-        if (!series.has(key)) series.set(key, []);
-        series.get(key).push(e);
-      });
-      const blocks = Array.from(series.values())
-        .map((evs) => evs.slice().sort(byStart))
-        .sort((a, b) => (a[0].s - b[0].s) || (a[0].idx - b[0].idx));
-
-      blocks.forEach((evs) => {
-        lanesOf(evs).forEach((laneEvs) => {
-          h += laneHtml(laneEvs);
-          laneEvs.forEach((e) => {
-            const kids = childMap.get(e.id);
-            if (!kids || !kids.length) return;
-            lanesOf(kids).forEach((kevs, ki) => { h += laneHtml(kevs, { sub: true, tag: ki === 0 }); });
-          });
-        });
-      });
-    });
-  }
-
-  if (!visList.length) {
-    h += `<div class="g-row sr-none"><span class="sr-none-in">${EMPTY_VIEW_TEXT}</span></div>`;
-  }
-
-  gantt.innerHTML = h + `<div class="today-line g-today" style="left:${todayX.toFixed(1)}px"></div>`;
-  layoutSerialBars(gantt, V.px0, V.px1);
-}
 
 /* 串行条信息布局：行高与条宽都不变，放不下就按档位精简，文字永不溢出条框 */
-const SR_FONT = getComputedStyle(document.body).fontFamily;
-let srMeasureCtx = null;
-function srTextW(text, weight, size) {
-  if (!srMeasureCtx) srMeasureCtx = document.createElement('canvas').getContext('2d');
-  srMeasureCtx.font = `${weight} ${size}px ${SR_FONT}`;
-  return srMeasureCtx.measureText(String(text)).width;
-}
 /* px0 / px1：当前视野在轨道里的左右边界，用来决定瞬时节点说明朝左还是朝右 */
-function layoutSerialBars(gantt, px0, px1) {
-  $$('.sr-lane', gantt).forEach((row) => {
-    const bars = $$('.sr-bar:not(.sr-point)', row).map((b) => ({
-      b, l: parseFloat(b.style.left) || 0, w: parseFloat(b.style.width) || 0
-    }));
-    const points = $$('.sr-bar.sr-point', row);
-    if (points.length) {
-      const info = points.map((b) => {
-        const note = b.querySelector('.sr-note');
-        return { b, note, x: (parseFloat(b.style.left) || 0) + 5, w: note ? note.getBoundingClientRect().width : 0 };
-      });
-      info.forEach((p, i) => {
-        const prevX = i > 0 ? info[i - 1].x : px0;
-        const nextX = i < info.length - 1 ? info[i + 1].x : px1;
-        const freeL = p.x - prevX, freeR = nextX - p.x;
-        const need = p.w + 16;
-        const fitR = freeR >= need, fitL = freeL >= need;
-        // 同一行若混排条与时间节点，标签不能压到条上
-        const zoneL = p.x - 10 - p.w - 8, zoneR = p.x + 10 + p.w + 8;
-        const hitR = bars.some((x) => p.x + 10 < x.l + x.w && zoneR > x.l);
-        const hitL = bars.some((x) => zoneL < x.l + x.w && p.x - 10 > x.l);
-        let leftSide;
-        if (!hitR && fitR) leftSide = false;
-        else if (!hitL && fitL) leftSide = true;
-        else if (!hitR && !hitL) leftSide = freeL > freeR;
-        else if (!hitR) leftSide = false;
-        else if (!hitL) leftSide = true;
-        else leftSide = freeL > freeR;
-        p.b.classList.toggle('sr-left', leftSide);
-      });
-    }
 
-    if (!bars.length) return;
-    const TIERS = ['sr-c1', 'sr-c2', 'sr-c3', 'sr-c4', 'sr-c5'];
-    bars.forEach((x) => {
-      const b = x.b;
-      TIERS.forEach((c) => b.classList.remove(c));
-      const e = EVENTS[+b.dataset.i];
-      const title = e.title, cat = catOf(e), rel = relLabel(e), mini = relMini(e);
-      const tw = (t, weight, size) => srTextW(t, weight, size) + String(t).length * 0.1;
-      const tFull = tw(title, 500, 12.5);
-      const catW = tw(cat, 500, 11) + 12;        // 标签：左右内边距 5+5，描边 2
-      const relW = tw(rel, 500, 11) + 14;        // 胶囊：左右内边距 7+7
-      const miniW = tw(mini, 500, 11) + 14;
-      const miniW3 = tw(mini, 500, 10) + 10;     // c3 紧凑胶囊：内边距 5+5
-      const w = x.w;
-      const fullNeed = 14 + 24 + 18 + tFull + catW + relW + 2;   // 左右 padding 6+8，三个 gap 6
-      const noCatNeed = 14 + 24 + 12 + tFull + relW + 2;         // 隐藏类型标签
-      const compactBase = 12 + 24 + 10 + miniW + 2;              // c2：padding 6+6，两个 gap 5
-      const tightBase = 8 + 24 + 4 + miniW3 + 1;                 // c3：padding 4+4，gap 4
-      if (w + 0.5 >= fullNeed) return;
-      if (w + 0.5 >= noCatNeed) { b.classList.add('sr-c1'); return; }
-      if (w + 0.5 >= compactBase + 34) { b.classList.add('sr-c2'); return; }
-      if (w + 0.5 >= tightBase) { b.classList.add('sr-c3'); return; }
-      if (w + 0.5 >= 30) { b.classList.add('sr-c4'); return; }
-      b.classList.add('sr-c5');
-    });
-  });
-}
-
-function renderList(list, hiddenMore) {
+function renderList(list) {
   const byEnd = (a, b) => ((a.e ? a.e.getTime() : Infinity) - (b.e ? b.e.getTime() : Infinity));
   const groups = [
     { key:'ongoing', title:'进行中', rows: list.filter((e) => e.status === 'ongoing').sort(byEnd) },
@@ -1010,7 +628,6 @@ function renderList(list, hiddenMore) {
     { key:'ended', title:'已结束', rows: list.filter((e) => e.status === 'ended').sort((a, b) => ((b.e || b.s) - (a.e || a.s))) }
   ].filter((g) => g.rows.length);
 
-  $('#timelineHint').textContent = `近一月内` + (hiddenMore ? ` · 另有 ${hiddenMore} 项在时间轴` : '');
   $('#listView').innerHTML = groups.map((g) => `
     <div class="l-group">
       <div class="l-group-head"><span class="l-gt">${g.title}</span><em>${g.rows.length} 项</em></div>
@@ -1334,8 +951,6 @@ $('#gantt').addEventListener('mouseout', (evt) => {
   if (to && to.closest && to.closest('.bar, .sr-bar') === bar) return;
   hideTip();
 });
-$('#todayBtn').addEventListener('click', () => scrollToToday(true));
-
 $('#listView').addEventListener('click', (evt) => {
   const item = evt.target.closest('.l-item');
   if (item) openDetail(+item.dataset.i);
@@ -1386,9 +1001,28 @@ window.addEventListener('resize', () => {
 initTheme();
 renderCalendar();
 renderAll();
+/* 页脚数据来源：构建端给出来源地址，无地址的来源退回纯文本 */
+function footSourcesHtml(){
+  return (DATA.sources || []).map(function (s) {
+    var links = (s.links || []).map(function (l) {
+      var text = esc(l.label);
+      return l.url ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text;
+    }).join(' / ');
+    return `${esc(s.gameName)} · ${links}`;
+  }).join('　|　');
+}
+/* 页脚：数据出处与快捷键一行，版权说明与开源协议单独一行收口 */
 $('#foot').innerHTML =
-  `<div>数据来源：${(DATA.sources || []).map((s) => `${esc(s.gameName)} · ${esc(s.labels.join(' / '))}`).join('　|　')}</div>` +
-  `<div>页面构建于 ${esc(DATA.generatedAt)}</div>` +
-  `<div class="keys"><span>点击任意活动查看详情</span><span>·</span><kbd>/</kbd><span>搜索</span><kbd>T</kbd><span>回到今天</span><kbd>Esc</kbd><span>关闭</span></div>`;
+  `<div class="foot-main">` +
+    `<div class="foot-refs">` +
+      `<div>数据来源：${footSourcesHtml()}</div>` +
+      `<div>页面设计规范：<a href="https://icaruszezen.github.io/endfield-ui/design/" target="_blank" rel="noopener noreferrer">Endfield UI 设计规范</a></div>` +
+    `</div>` +
+    `<div class="keys"><span>点击任意活动查看详情</span><span>·</span><kbd>/</kbd><span>搜索</span><kbd>T</kbd><span>回到今天</span><kbd>Esc</kbd><span>关闭</span></div>` +
+  `</div>` +
+  `<div class="foot-legal">` +
+    `<p>本站由《明日方舟》与《明日方舟：终末地》游戏爱好者制作，网站内引用的活动名称、时间及相关文本资料，来自游戏官方公告与公开数据站，仅用于更好地呈现排期信息，其版权属于上海鹰角网络科技有限公司及其关联公司。</p>` +
+    `<p>除非另有声明，本站其他内容采用<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer">知识共享署名-非商业性使用-相同方式共享 4.0 国际授权（CC BY-NC-SA 4.0）</a>。</p>` +
+  `</div>`;
 /* 入场统一入口：有开屏页时由 bootIntro 负责在开屏结束后调用 initReveal() */
 if (typeof bootIntro === 'function') bootIntro(); else initReveal();

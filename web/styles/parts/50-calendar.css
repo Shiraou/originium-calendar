@@ -101,8 +101,7 @@
 .cal-grid.cal-anim-next{animation:cal-flip-next var(--d-base,300ms) var(--ease-exit) both;}
 .cal-grid.cal-anim-prev{animation:cal-flip-prev var(--d-base,300ms) var(--ease-exit) both;}
 
-/* 页脚：左侧日期读数与「视野 MM.DD → MM.DD」(.sec-meta) 同款等宽小字；
-   右侧「今天」按钮与「回到今天」同款 .btn.btn--sm */
+/* 页脚：左侧日期读数用等宽小字，右侧「今天」按钮保持 .btn.btn--sm 规格 */
 .cal-foot{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   min-height:44px;padding:6px 8px 6px 12px;border-top:1px solid var(--line);background:var(--surface-sunken);
