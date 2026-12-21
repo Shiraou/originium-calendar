@@ -50,11 +50,6 @@ def http_get(url: str, cfg: dict, timeout: float | None = None, expect_json: boo
     raise RuntimeError(f"{last} <- {url}")
 
 
-def head_ok(url: str, cfg: dict, timeout: float | None = None) -> int:
-    """只确认站点存活，返回状态码。失败抛异常。"""
-    return http_get(url, cfg, timeout=timeout, expect_json=False)
-
-
 def to_game_tz(value: dt.datetime, offset_hours: int) -> dt.datetime:
     """把 tz-aware 时间换算到游戏时区。naive 时间按游戏时区解释。"""
     if value.tzinfo is None:

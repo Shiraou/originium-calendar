@@ -72,9 +72,6 @@
 .g-row.g-group .g-label{background:var(--band);border-right:0;padding-left:12px;}
 .g-none .g-label{overflow:hidden;}
 .g-none .head-label{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* 已结束：标题与图标保持正常对比，不再整体变灰 */
-.g-row.st-ended .r-meta .m-rel{color:var(--ink);}
-
 /* ── 今天：2px 注册色洋红竖线，条目之上、sticky 列之下 ─────── */
 .today-line{z-index:4;}
 #gantt .today-line{border-left-color:var(--reg-magenta);}
@@ -122,6 +119,17 @@
   font-family:var(--font-tech);font-size:12px;letter-spacing:.04em;text-transform:uppercase;
   color:var(--ink-tertiary);white-space:nowrap;
 }
+
+/* 空行在视野外连续收放，保持竖轨连贯。点位缩短说明时优先保留标题。 */
+.sr-gap{display:flex;pointer-events:none;transition:none !important;}
+.sr-point .sr-note{width:max-content;overflow:hidden;}
+.sr-point .sr-note .sr-name{overflow:hidden;text-overflow:ellipsis;}
+.sr-point.sr-brief .sr-when,.sr-point.sr-title-only .sr-rel{display:none;}
+.sr-lane .sr-point:focus-visible .sr-note{outline:2px solid var(--focus);outline-offset:1px;}
+
+/* 短条已结束时用有限空间显示活动名称，完整状态仍可在详情中查看。 */
+.sr-lane .sr-bar.state-ended.sr-c3 .sr-name{display:block;}
+.sr-lane .sr-bar.state-ended.sr-c3 .sr-rel{display:none;}
 
 /* ── 串行条 .sr-bar：ItemSlot 卡片 ────────────────────────── */
 .sr-bar{
@@ -180,11 +188,6 @@
   font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;
   font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-secondary);
 }
-.sr-cat{
-  flex:none;height:20px;padding:0 6px;display:inline-flex;align-items:center;line-height:1;
-  font-family:var(--font-sans);font-size:11px;font-weight:500;color:var(--ink-secondary);
-  background:var(--surface);border:1px solid var(--line-strong);
-}
 .sr-rel{
   margin-left:auto;flex:none;height:21px;padding:0 9px;display:inline-flex;align-items:center;line-height:1;
   font-family:var(--font-tech);font-size:12px;font-weight:500;letter-spacing:.01em;
@@ -203,16 +206,14 @@
 .sr-bar .sr-rel .sr-mini{display:none;}
 .sr-bar.sr-c2 .sr-when,.sr-bar.sr-c3 .sr-when,.sr-bar.sr-c4 .sr-when,.sr-bar.sr-c5 .sr-when{display:none;}
 .sr-bar.sr-c1 .sr-in{padding:0 8px 0 5px;gap:7px;}
-.sr-bar.sr-c1 .sr-cat{display:none;}
 .sr-bar.sr-c2 .sr-in{padding:0 6px 0 5px;gap:6px;}
-.sr-bar.sr-c2 .sr-cat{display:none;}
 .sr-bar.sr-c2 .sr-rel .sr-full,.sr-bar.sr-c3 .sr-rel .sr-full{display:none;}
 .sr-bar.sr-c2 .sr-rel .sr-mini,.sr-bar.sr-c3 .sr-rel .sr-mini{display:inline;}
 .sr-bar.sr-c3 .sr-in{padding:0 5px;gap:5px;}
-.sr-bar.sr-c3 .sr-cat,.sr-bar.sr-c3 .sr-name{display:none;}
+.sr-bar.sr-c3 .sr-name{display:none;}
 .sr-bar.sr-c3 .sr-rel{height:18px;padding:0 5px;font-size:10px;}
 .sr-bar.sr-c4 .sr-in{padding:0;justify-content:center;gap:0;}
-.sr-bar.sr-c4 .sr-cat,.sr-bar.sr-c4 .sr-name,.sr-bar.sr-c4 .sr-rel{display:none;}
+.sr-bar.sr-c4 .sr-name,.sr-bar.sr-c4 .sr-rel{display:none;}
 .sr-bar.sr-c5 .sr-in{display:none;}
 .sr-bar.sr-c4 .sr-bg,.sr-bar.sr-c5 .sr-bg{
   border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
@@ -222,6 +223,11 @@
   border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
   background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
 }
+
+/* 范围更新的箭头跟随可见条首。极窄时仅保留箭头。 */
+.sr-update-range .ico-point{width:16px;height:16px;flex:none;color:var(--ink);}
+.sr-update-range.sr-c5 .sr-in{display:flex;justify-content:center;padding:0;}
+.sr-update-range.sr-c5 .sr-in > :not(.ico-point){display:none;}
 
 /* ── 瞬时节点：向右下箭头 + 与普通条同规格的说明牌 ────────── */
 .sr-bar.sr-point{overflow:visible;z-index:3;}
@@ -242,11 +248,9 @@
   border:1px solid var(--line);
   transition:border-color var(--d-fast) var(--ease-standard),background-color var(--d-fast) var(--ease-standard);
 }
-.sr-point.sr-left .sr-note{left:auto;right:calc(100% + 8px);padding:0 5px 0 8px;}
 .sr-note .sr-ico{width:24px;height:24px;}
 .sr-note .sr-ico .ico{width:14px;height:14px;}
 .sr-note .sr-name{font-size:13px;font-weight:600;line-height:1.2;overflow:visible;text-overflow:clip;}
-.sr-note .sr-cat{height:20px;padding:0 6px;font-size:11px;}
 .sr-note .sr-when{font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;color:var(--ink-secondary);font-variant-numeric:tabular-nums;}
 .sr-note .sr-rel{margin:0;height:21px;padding:0 9px;font-size:12px;}
 /* 已结束说明牌：与进行中同一套淡类别蒙版 + 底缘信号黄进度（铺满） */
@@ -294,7 +298,6 @@
   .sr-bar.sr-c3 .sr-rel{padding:0 4px;font-size:10px;}
   .sr-bar .sr-when{font-size:10px;}
   .sr-note{gap:4px;padding:0 5px 0 4px;}
-  .sr-point.sr-left .sr-note{padding:0 4px 0 5px;}
   .sr-note .sr-ico{width:21px;height:21px;}
   .sr-note .sr-ico .ico{width:12px;height:12px;}
   .sr-note .sr-name{font-size:12px;}
@@ -362,7 +365,6 @@
   --srrel:var(--surface-muted); --srrel-on:var(--ink);
 }
 .sr-bar.state-ended .sr-ico{background:var(--cc-tile,var(--ink));color:var(--cc-on,#fff);filter:none;opacity:1;}
-.sr-bar.state-ended .sr-cat{color:var(--ink);}
 .sr-bar.state-ended .sr-name{color:var(--ink);}
 .sr-point.state-ended .sr-note .sr-name{color:var(--ink);}
 .sr-point.state-ended .sr-note .sr-when{color:var(--ink-secondary);}

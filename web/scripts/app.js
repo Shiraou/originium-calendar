@@ -33,7 +33,6 @@ const fmtFull = (d) => `${gameYear(d)}-${pad(gameMonth(d) + 1)}-${pad(gameDay(d)
 const fmtDate = (d) => `${gameYear(d)}-${pad(gameMonth(d) + 1)}-${pad(gameDay(d))}`;
 const fmtMD = (d) => `${pad(gameMonth(d) + 1)}.${pad(gameDay(d))}`;
 const fmtMDHM = (d) => `${pad(gameMonth(d) + 1)}/${pad(gameDay(d))} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-const gameShort = (id) => { const g = DATA.games.find((x) => x.id === id); return g ? (g.short || g.name) : id; };
 const gameCode = (id) => GAME_CODE[id] || String(id).slice(0, 4).toUpperCase();
 const catOf = (e) => e.catLabel || '活动';
 const eventAccessibleName = (e) => `${e.title}，${e.gameName}，${catOf(e)}，${STATUS_TEXT[e.status]}，${fmtFull(e.s)}${e.e ? ` 至 ${fmtFull(e.e)}` : ' 起，长期开放'}`;
@@ -80,7 +79,7 @@ const TOTAL = EVENTS.length;
       → 主体与候选标题互相包含（≥4 字）。
       候选须同游戏、非更新节点、时间窗相容（限时活动：更新时刻落在活动起止 ±2 天内；
       常驻 / 长期：不早于活动开始），同分取时间最近、开始更晚的。
-   4. 挂上后改标「更新」并记 updateOf；串行 / 并行都渲染在父活动正下方子行。 */
+   4. 兑换截止和明确标为 update 的条目独立归类；只有找到父活动才记 updateOf。 */
 const UPDATE_RUN_RE = /(?:复刻|返场|下半|上半|重制|重开|新篇|序章)$/;
 const UPDATE_TAIL_RE = /^(.*?)((?:内容|关卡|活动|版本|系统)?更新|兑换截止|兑换关闭|维护|修复|调整|截止)$/;
 function titleNorm(s) {
@@ -188,26 +187,27 @@ function findUpdateParent(c, base, mode, pool) {
   return best;
 }
 function markUpdateNodes() {
-  const sureNode = new Set();
+  // 兼容旧缓存。兑换期和主活动共享 EC 编号，短名（如「墟」）或复刻名无需模糊匹配。
+  const shops = new Set(EVENTS.filter((e) =>
+    e.game === 'arknights' && /兑换截止$/.test(e.title.trim())).map((e) => e.id));
+  const sureNode = new Set(shops);
   EVENTS.forEach((e) => { if (e.category === 'update' || updateSubjectOf(e.title)) sureNode.add(e.id); });
   const pool = EVENTS.filter((e) => !sureNode.has(e.id));
+  const byId = new Map(pool.map((e) => [e.id, e]));
   EVENTS.forEach((e) => {
-    let base = '', mode = '';
-    if (e.category === 'update') mode = 'subject';
-    base = updateSubjectOf(e.title);
-    if (base) mode = 'subject';
-    else if (!mode) {
-      base = segmentSubjectOf(e.title);
-      if (base) mode = 'segment';
+    const shop = shops.has(e.id);
+    if (shop || e.category === 'update') e.catLabel = '更新';
+    const subject = updateSubjectOf(e.title);
+    const mode = sureNode.has(e.id) ? 'subject' : 'segment';
+    const base = mode === 'subject' ? subject : segmentSubjectOf(e.title);
+    if (mode === 'segment' && !base) return;
+    const main = shop && /:ec\d+-shop$/.test(e.id) && byId.get(e.id.replace(/-shop$/, '-main'));
+    const parent = main && main.game === e.game && +main.s === +e.s
+      ? main : findUpdateParent(e, base, mode, pool);
+    if (parent) {
+      e.updateOf = parent.id;
+      e.catLabel = '更新';
     }
-    if (!mode) return;
-    const parent = findUpdateParent(e, base, mode, pool);
-    if (!parent) {
-      if (e.category === 'update') e.catLabel = '更新';
-      return;
-    }
-    e.updateOf = parent.id;
-    e.catLabel = '更新';
   });
 }
 
@@ -299,11 +299,13 @@ function durationText(e) {
 function matchQ(e) {
   const q = state.q.trim().toLowerCase();
   if (!q) return true;
-  return [e.title, catOf(e), e.note, e.gameName, STATUS_TEXT[e.status]].some((t) => String(t || '').toLowerCase().includes(q));
+  return [e.title, catOf(e), e.sourceCatLabel, e.note, e.gameName, STATUS_TEXT[e.status]].some((t) => String(t || '').toLowerCase().includes(q));
 }
 const inScope = (e) => (state.game === 'all' || e.game === state.game) && (state.cat === 'all' || catOf(e) === state.cat);
 function visibleTimed() {
-  return EVENTS.filter((e) => inScope(e) && (state.status === 'all' || e.status === state.status) && matchQ(e));
+  return EVENTS.filter((e) => (state.cat === 'all'
+    ? (state.game === 'all' || e.game === state.game) && (state.status === 'all' || e.status === state.status)
+    : inScope(e) && (state.status === 'all' || e.status === state.status)) && matchQ(e));
 }
 const hasFilter = () => state.game !== 'all' || state.cat !== 'all' || state.status !== 'all' || state.q.trim() !== '';
 
@@ -388,23 +390,6 @@ function renderHero() {
   el.title = `缓存快照抓取于 ${DATA.updatedAt}`;
   renderStats();
 }
-function renderStats() {
-  const scope = EVENTS.filter(inScope);
-  const counts = { ongoing:0, upcoming:0, ended:0, permanent:0 };
-  scope.forEach((e) => { counts[e.status] = (counts[e.status] || 0) + 1; });
-  const defs = [
-    { label:'全部排期', n: scope.length, key:true },
-    { label:'进行中', n: counts.ongoing },
-    { label:'即将开始', n: counts.upcoming },
-    { label:'常驻', n: counts.permanent },
-    { label:'已结束', n: counts.ended }
-  ];
-  $('#stats').innerHTML = defs.map((d) =>
-    `<div class="stat${d.key ? ' is-key' : ''}">
-      <p class="micro"><span class="sl">//</span> ${d.label}</p>
-      <p class="stat-val"><span class="stat-num" data-n="${d.n}">${d.n}</span><span class="stat-unit">项</span></p>
-    </div>`).join('');
-}
 /* 统计数字滚动：延后到开屏页播完、页面入场时再播一次 */
 function playStatRolls() {
   if (statsRolled) return;
@@ -461,54 +446,6 @@ function syncSegIndicator(key) {
 }
 
 /* ============ 近期关注 ============ */
-function renderRadar() {
-  const nowT = NOW.getTime();
-  const ends = [], starts = [];
-  EVENTS.forEach((e) => {
-    if (!e.s) return;
-    if (e.status === 'ongoing' && e.e) {
-      const rem = e.e.getTime() - nowT;
-      if (rem > 0 && rem <= 7 * DAY) ends.push({ e, at: e.e.getTime(), rem });
-    } else if (e.status === 'upcoming') {
-      const w = e.s.getTime() - nowT;
-      if (w > 0 && w <= 14 * DAY) starts.push({ e, at: e.s.getTime(), wait: w });
-    }
-  });
-  ends.sort((a, b) => a.at - b.at);
-  starts.sort((a, b) => a.at - b.at);
-
-  const col = (title, sub, items, kind) => {
-    const head = `<div class="rd-head"><span class="rd-title">${title}</span><span class="rd-n">${items.length}</span><span class="rd-sub">${sub}</span></div>`;
-    if (!items.length) {
-      return `<div class="rd-col">${head}<div class="rd-empty">这段时间没有${kind === 'end' ? '要截止' : '要开启'}的活动。</div></div>`;
-    }
-    const rows = items.slice(0, 5).map((it) => {
-      const e = it.e;
-      const urgent = kind === 'end' && it.rem <= 3 * DAY;
-      const big = kind === 'end'
-        ? (it.rem <= DAY ? `<b>${Math.max(1, Math.round(it.rem / HOUR))}</b><small>小时后截止</small>` : `<b>${Math.ceil(it.rem / DAY)}</b><small>天后截止</small>`)
-        : (it.wait <= DAY ? `<b>${Math.max(1, Math.round(it.wait / HOUR))}</b><small>小时后开启</small>` : `<b>${Math.ceil(it.wait / DAY)}</b><small>天后开启</small>`);
-      const when = kind === 'end' ? fmtMDHM(e.e) : fmtMDHM(e.s);
-      const p = kind === 'end' ? progressOf(e) : null;
-      return `<button class="rd-item cat-${catKey(catOf(e))} ${urgent ? 'urgent' : ''}" type="button" data-i="${e.idx}" title="${esc(e.title)}">
-        <span class="rd-when">${big}</span>
-        <span class="rd-main">
-          <span class="rd-title">${esc(e.title)}</span>
-          <span class="rd-meta"><i class="gmark game-${esc(e.game)}"></i><span class="gcode">${esc(gameCode(e.game))}</span><span class="sep">·</span>${catIcon(catOf(e))}<span>${esc(catOf(e))}</span><span class="sep">·</span><span class="num">${when}</span></span>
-        </span>
-        ${p !== null ? `<span class="rd-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></span>` : ''}
-      </button>`;
-    }).join('');
-    const more = items.length > 5
-      ? `<button class="rd-more" type="button" title="查看全部 ${items.length} 项">查看全部<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M5 5l14 14M19 7v12H7"/></svg></button>`
-      : '';
-    return `<div class="rd-col">${head}<div class="rd-list">${rows}</div>${more}</div>`;
-  };
-  $('#radar').innerHTML =
-    col('即将截止', '未来 7 天', ends, 'end') +
-    col('即将开启', '未来 14 天', starts, 'start');
-}
-
 /* ============ 排期 ============ */
 /* 近期活动列表：只显示「时间点为一个月前的日期及之后」的活动。
    时间轴（串行 / 并行）展示全部活动，但只渲染当前视野内的条目。 */
@@ -587,9 +524,6 @@ function timelineDomain() {
   return { vsMs, veMs, totalDays, dw, W, todayX: (NOW.getTime() - vsMs) / DAY * dw };
 }
 
-
-
-
 const eventInRange = (e, t0, t1) => {
   const s = e.s.getTime();
   if (s > t1) return false;
@@ -597,10 +531,6 @@ const eventInRange = (e, t0, t1) => {
   if (!e.e) return e.kind === 'permanent' ? s >= t0 : true;
   return e.e.getTime() >= t0;
 };
-
-/* 窗口缩放后同步总宽 */
-
-/* 表头：轴条 + 日号 + 日期锚；只生成视野内的格子与引线 */
 
 function groupMini(rows) {
   const cnt = { ongoing:0, upcoming:0, ended:0 };
@@ -612,12 +542,6 @@ const groupName = (g, rows) =>
   `<span class="g-name"><i class="gmark game-${esc(g.id)}"></i>${esc(g.name)}<span class="gcode">${esc(gameCode(g.id))}</span><em>${rows.length} 项</em><span class="g-mini">${groupMini(rows)}</span></span>`;
 
 const EMPTY_VIEW_TEXT = '// 此时间段无活动 · 滚轮左右平移';
-
-
-/* ============ 时间轴串行 ============ */
-
-/* 串行条信息布局：行高与条宽都不变，放不下就按档位精简，文字永不溢出条框 */
-/* px0 / px1：当前视野在轨道里的左右边界，用来决定瞬时节点说明朝左还是朝右 */
 
 function renderList(list) {
   const byEnd = (a, b) => ((a.e ? a.e.getTime() : Infinity) - (b.e ? b.e.getTime() : Infinity));
@@ -708,12 +632,14 @@ function openDetail(i) {
   const countHint = { ongoing:'距离结束', upcoming:'距离开始', ended:'这项活动已经结束', permanent:'没有固定截止时间' }[e.status] || '';
   const urgent = isUrgent(e);
   const key = catKey(catOf(e));
+  const source = e.sourceCatLabel && e.sourceCatLabel !== catOf(e)
+    ? ' · 原分类 ' + e.sourceCatLabel : '';
   $('#drawerCode').textContent = `// ${gameCode(e.game)}`;
   $('#drawerBody').innerHTML = `
     ${banner}
     <div class="dv-tags cat-${key}">
       <span class="tag solid">${esc(e.gameName)}</span>
-      <span class="tag outline">${catIcon(catOf(e))}${esc(catOf(e))}</span>
+      <span class="tag outline">${catIcon(catOf(e))}${esc(catOf(e))}${esc(source)}</span>
       <span class="tag st st-${e.status}">${STATUS_TEXT[e.status]}</span>
     </div>
     <h3 class="dv-title" id="drawerTitle">${esc(e.title)}</h3>
@@ -748,39 +674,6 @@ function closeDetail() {
 /* ============ 右下角日历：调年月、选日期、定位时间轴 ============ */
 const CAL_WD = ['一','二','三','四','五','六','日'];
 const cal = { y: gameYear(NOW), m: gameMonth(NOW), sel: startOfDay(NOW) };
-
-function renderCalendar() {
-  const first = gameDate(cal.y, cal.m, 1);
-  const lead = (gameDayOfWeek(first) + 6) % 7;   // 周一为每周第一天
-  const todayT = startOfDay(NOW).getTime();
-  let cells = '';
-  for (let i = 0; i < 42; i++) {
-    const d = gameDate(cal.y, cal.m, 1 - lead + i);
-    const out = gameMonth(d) !== cal.m;
-    const wk = gameDayOfWeek(d) === 0 || gameDayOfWeek(d) === 6;
-    const today = d.getTime() === todayT;
-    const sel = d.getTime() === cal.sel.getTime();
-    const key = `${gameYear(d)}-${pad(gameMonth(d) + 1)}-${pad(gameDay(d))}`;
-    cells += `<button class="cal-day${out ? ' is-out' : ''}${wk ? ' is-wk' : ''}${today ? ' is-today' : ''}${sel ? ' is-sel' : ''}" type="button" data-day="${key}" aria-pressed="${sel}" title="${key}${today ? ' · 今天' : ''}">${gameDay(d)}</button>`;
-  }
-  $('#calDock').innerHTML = `
-    <div class="cal-head">
-      <span class="cal-code">// Date</span>
-      <span class="cal-title">${cal.y}.${pad(cal.m + 1)}</span>
-      <div class="cal-nav">
-        <button type="button" data-cal="-12" title="上一年" aria-label="上一年">«</button>
-        <button type="button" data-cal="-1" title="上一月" aria-label="上一月">‹</button>
-        <button type="button" data-cal="1" title="下一月" aria-label="下一月">›</button>
-        <button type="button" data-cal="12" title="下一年" aria-label="下一年">»</button>
-      </div>
-    </div>
-    <div class="cal-week" aria-hidden="true">${CAL_WD.map((w) => `<span>${w}</span>`).join('')}</div>
-    <div class="cal-grid" role="group" aria-label="${cal.y} 年 ${cal.m + 1} 月">${cells}</div>
-    <div class="cal-foot">
-      <span class="cal-sel-txt">${esc(fmtDate(cal.sel))} ${WEEK[gameDayOfWeek(cal.sel)]}</span>
-      <button type="button" data-cal-today="1" title="回到今天并定位时间轴">今天</button>
-    </div>`;
-}
 
 function jumpToDate(d) {
   if (state.view === 'list') { state.view = 'serial'; renderControls(); }
@@ -902,7 +795,6 @@ $('#radar').addEventListener('click', (evt) => {
 });
 
 const ganttScroll = $('#ganttScroll');
-let scrollRaf = 0;
 /* scroll 事件本身已按帧节流；这里只做「视野是否跨天」的判断与重绘 */
 ganttScroll.addEventListener('scroll', () => {
   const g = $('#gantt');

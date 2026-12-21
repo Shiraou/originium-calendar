@@ -215,7 +215,7 @@ function calAlignDock() {
 (function initCalendarPart() {
   const dock = document.getElementById('calDock');
   if (!dock) return;
-  // app.js 末尾先用自己的 renderCalendar 画过一次；这里用本 part 的覆盖版本重建结构
+  // 用本 part 的渲染版本建立月历骨架（只建一次，翻月就地更新）
   renderCalendar();
   dock.addEventListener('keydown', calHandleKey);
   // 入场动画（is-booting 移除后恢复播放，约 300ms）结束会移动 8px，结束后再对齐一次

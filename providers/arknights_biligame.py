@@ -384,7 +384,7 @@ class ArknightsBiligameProvider(CalendarProvider):
                 rebuilt.append(self._event(
                     rec, base, key="shop", title=f"{short}·兑换截止",
                     start=main_start, end=actinfo["exchange_end"],
-                    category="activity", observe=["end"],
+                    category="update", parent=base["title"], observe=["end"],
                     note=f"兑换商店关闭（活动关卡已于 "
                          f"{main_end:%m-%d %H:%M} 结束）"))
 

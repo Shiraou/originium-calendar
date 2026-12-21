@@ -44,6 +44,7 @@ CATEGORY_LABELS = {
     "arsenal": "申领",
     "checkin": "签到",
     "update": "更新",
+    "season": "赛季",
     "permanent": "活动",
 }
 
@@ -52,6 +53,9 @@ CATEGORY_ORDER = ["签到", "寻访", "申领", "赛季", "活动", "更新"]
 
 # 标题命中即归为「签到」：上游数据只有 limited/permanent，没有签到这个分类键
 CHECKIN_RE = re.compile(r"签到")
+
+# 「赛季」按活动名统一识别；包含关键字的常驻、限时与点状记录都归入赛季。
+SEASON_TITLE_KEYWORDS = ("#", "影拓丰碑", "危机合约", "战争回响", "卫戍协议")
 
 # 游戏简称（筛选按钮用）
 SHORT_NAMES = {
@@ -168,12 +172,22 @@ def build_payload() -> dict:
             cat = str(ev.get("category") or "")
             end = str(ev.get("end") or "").strip()
             label = CATEGORY_LABELS.get(cat, "活动")
+            season_hit = cat != "update" and any(word in str(ev.get("title") or "")
+                                                 for word in SEASON_TITLE_KEYWORDS)
+            source_label = ""
             # 标题含「签到」的从「活动」里独立出来（优先于其它归类）
-            if CHECKIN_RE.search(str(ev.get("title") or "")):
+            if CHECKIN_RE.search(str(ev.get("title") or "")) and label != "更新":
                 label = "签到"
-            # 数据里 category=permanent 且带结束时间的其实是「赛季」，单独标出来
-            elif cat == "permanent" and end:
+            # 赛季按活动名统一识别：五类活动归赛季，挑战/趣味活动直接排除。
+            # 输入缓存可能来自未更新解析器，因此这里也覆盖旧的 permanent 赛季。
+            if season_hit:
                 label = "赛季"
+            elif cat == "permanent" and end:
+                label = "活动"
+            if not end:
+                source_label = label
+                if not season_hit:
+                    label = "活动"
             events.append({
                 "id": f"{gid}:{ev.get('eventId') or ev.get('title')}",
                 "game": gid,
@@ -181,6 +195,7 @@ def build_payload() -> dict:
                 "title": str(ev.get("title") or "").strip(),
                 "category": cat,
                 "catLabel": label,
+                "sourceCatLabel": source_label,
                 "start": str(ev.get("start") or "").strip(),
                 "end": end,
                 "permanent": bool(ev.get("permanent")),

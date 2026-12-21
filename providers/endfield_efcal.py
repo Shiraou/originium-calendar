@@ -47,6 +47,9 @@ PERMANENT_HINT_RE = re.compile(
     r"|无限时|不限时|无结束时间|不设结束|没有结束时间"
 )
 
+# 上游没有单独的季节分类；只有活动本身是赛季时，点状记录才进入赛季类型。
+POINT_SEASON_TITLE_RE = re.compile(r"赛季")
+
 
 class EndfieldEfCalProvider(CalendarProvider):
     game_id = "endfield"
@@ -106,6 +109,13 @@ class EndfieldEfCalProvider(CalendarProvider):
 
             eid = str(raw.get("id") or raw.get("title") or len(events))
             permanent = bool(raw.get("permanent"))
+            title = raw.get("title") or raw.get("id") or "(未命名)"
+            category = raw.get("category") or ""
+            # 「战争回响」的赛季调度记录为上游 permanent 点位；补成 season
+            # 只为保留“赛季”类型，不改变无结束时间 / 常驻排期的判定。
+            if (category == "permanent" and permanent and not raw.get("end")
+                    and POINT_SEASON_TITLE_RE.search(title)):
+                category = "season"
             milestone = (bool(raw.get("milestone"))
                          or raw.get("category") == "update"
                          or raw.get("eventType") == "content-update")
@@ -155,9 +165,9 @@ class EndfieldEfCalProvider(CalendarProvider):
                 game_id=self.game_id,
                 provider_id=self.provider_id,
                 event_id=eid,
-                title=raw.get("title") or raw.get("id") or "(未命名)",
+                title=title,
                 start=start, end=end,
-                category=raw.get("category") or "",
+                category=category,
                 permanent=permanent,
                 status=raw.get("status") or "",
                 note="；".join(notes),

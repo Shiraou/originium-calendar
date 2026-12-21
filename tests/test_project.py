@@ -165,6 +165,90 @@ class TimelineBuildTests(unittest.TestCase):
         self.assertNotIn("<!-- CAL_SCRIPT -->", html)
         self.assertNotIn("<!-- CAL_STYLES -->", html)
 
+    def test_permanent_entries_use_activity_type_and_keep_source_label(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cache").mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "timezone_offset_hours": 8,
+                "games": {"on": {"displayName": "启用", "enabled": True}},
+            }), encoding="utf-8")
+            (root / "cache" / "on.json").write_text(json.dumps({
+                "events": [
+                    {"eventId": "a", "title": "「唤醒签到」新手活动", "start": "2026-01-01 12:00",
+                     "end": "", "category": "activity", "permanent": True},
+                    {"eventId": "b", "title": "「启程寻访」", "start": "2026-01-01 12:00",
+                     "end": "", "category": "operator", "permanent": True},
+                    {"eventId": "c", "title": "常驻活动更新", "start": "2026-01-01 12:00",
+                     "end": "", "category": "update"},
+                    {"eventId": "d", "title": "限时签到", "start": "2026-12-20 12:00",
+                     "end": "2026-12-27 12:00", "category": "activity"},
+                ],
+            }), encoding="utf-8")
+            with mock.patch.object(builder, "CONFIG_FILE", root / "config.json"), \
+                 mock.patch.object(builder, "CACHE_DIR", root / "cache"):
+                events = builder.build_payload()["events"]
+            self.assertEqual([e["catLabel"] for e in events], ["活动", "活动", "活动", "签到"])
+            self.assertEqual(events[0]["sourceCatLabel"], "签到")
+            self.assertEqual(events[1]["sourceCatLabel"], "寻访")
+
+    def test_season_membership_uses_activity_semantics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cache").mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "timezone_offset_hours": 8,
+                "games": {"on": {"displayName": "启用", "enabled": True}},
+            }), encoding="utf-8")
+            (root / "cache" / "on.json").write_text(json.dumps({
+                "events": [
+                    {"eventId": "bow", "title": "「挽弓试炼」挑战活动", "category": "permanent",
+                     "start": "2026-09-09 12:00:00", "end": "2026-10-15 06:00:00"},
+                    {"eventId": "firework", "title": "「烟火生缘」趣味活动", "category": "permanent",
+                     "start": "2026-10-15 12:00:00", "end": "2026-11-25 06:00:00"},
+                    {"eventId": "forest", "title": "「影拓丰碑」新系列「深林呓语」", "category": "permanent",
+                     "start": "2026-10-22 12:00:00", "end": "", "permanent": True},
+                    {"eventId": "tyrant", "title": "「影拓丰碑」新系列「暴君武装」", "category": "permanent",
+                     "start": "2026-12-02 12:00:00", "end": "", "permanent": True},
+                    {"eventId": "echo", "title": "「战争回响」游离赛季", "category": "permanent",
+                     "start": "2026-11-25 12:00:00", "end": "2026-12-16 11:59:00"},
+                ],
+            }), encoding="utf-8")
+            with mock.patch.object(builder, "CONFIG_FILE", root / "config.json"), \
+                 mock.patch.object(builder, "CACHE_DIR", root / "cache"):
+                events = builder.build_payload()["events"]
+            self.assertEqual([e["catLabel"] for e in events], ["活动", "活动", "赛季", "赛季", "赛季"])
+
+    def test_season_keywords_exclude_activity_semantics_and_update_wins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "cache").mkdir()
+            (root / "config.json").write_text(json.dumps({
+                "timezone_offset_hours": 8,
+                "games": {"on": {"displayName": "启用", "enabled": True}},
+            }), encoding="utf-8")
+            (root / "cache" / "on.json").write_text(json.dumps({
+                "events": [
+                    {"eventId": "hash", "title": "活动#1", "category": "activity",
+                     "start": "2026-01-01 12:00:00", "end": "2026-01-08 12:00:00"},
+                    {"eventId": "guard", "title": "「卫戍协议」限时活动", "category": "activity",
+                     "start": "2026-01-01 12:00:00", "end": "2026-01-20 12:00:00"},
+                    {"eventId": "crisis", "title": "「危机合约」限时活动", "category": "limited",
+                     "start": "2026-01-01 12:00:00", "end": "2026-01-15 12:00:00"},
+                    {"eventId": "update", "title": "「危机合约」内容更新", "category": "update",
+                     "start": "2026-01-02 12:00:00", "end": "2026-01-02 12:00:00"},
+                    {"eventId": "open", "title": "「危机合约」常驻玩法", "category": "permanent",
+                     "start": "2026-01-01 12:00:00", "end": "2027-01-01 12:00:00"},
+                    {"eventId": "challenge", "title": "「挽弓试炼」挑战活动", "category": "permanent",
+                     "start": "2026-01-01 12:00:00", "end": "2026-01-15 12:00:00"},
+                ],
+            }), encoding="utf-8")
+            with mock.patch.object(builder, "CONFIG_FILE", root / "config.json"), \
+                 mock.patch.object(builder, "CACHE_DIR", root / "cache"):
+                events = builder.build_payload()["events"]
+            self.assertEqual([e["catLabel"] for e in events],
+                             ["赛季", "赛季", "赛季", "更新", "赛季", "活动"])
+
 
 class TimePolicyTests(unittest.TestCase):
     def test_biligame_date_only_uses_0600_and_0400(self):
@@ -249,6 +333,29 @@ class EndfieldMissingEndTests(unittest.TestCase):
         self.assertFalse(ev["permanent"])
         self.assertEqual(res.stats.get("rollingEnd"), 0)
 
+    def test_point_season_titles_are_season_category(self):
+        cases = [
+            ("「挽弓试炼」挑战活动", "permanent", False, "2026-09-09T12:00:00+08:00",
+             "2026-10-15T06:00:00+08:00", "permanent"),
+            ("「烟火生缘」趣味活动", "permanent", False, "2026-10-15T12:00:00+08:00",
+             "2026-11-25T06:00:00+08:00", "permanent"),
+            ("「影拓丰碑」新系列「深林呓语」", "permanent", True, "2026-10-22T12:00:00+08:00",
+             None, "permanent"),
+            ("「影拓丰碑」新系列「暴君武装」", "permanent", True, "2026-12-02T12:00:00+08:00",
+             None, "permanent"),
+            ("「战争回响」游离赛季", "permanent", False, "2026-11-25T12:00:00+08:00",
+             None, "permanent"),
+            ("「战争回响」警觉赛季", "permanent", False, "2026-12-16T12:00:00+08:00",
+             None, "permanent"),
+            ("「战争回响」新赛季「追忆赛季」", "permanent", True, "2026-07-16T12:00:00+08:00",
+             None, "season"),
+        ]
+        res = self._fetch([{
+            "id": f"case-{i}", "title": title, "category": category,
+            "start": start, "end": end, "permanent": permanent,
+        } for i, (title, category, permanent, start, end, _) in enumerate(cases)])
+        self.assertEqual([e["category"] for e in res.events], [c[5] for c in cases])
+
 
 class ArknightsIntroTests(unittest.TestCase):
     SAMPLE = (
@@ -285,6 +392,23 @@ class ArknightsIntroTests(unittest.TestCase):
         p._apply(rec, base, "未许之地复刻", None, [], events_by_idx, intro=intro)
         main = events_by_idx["460"][0]
         self.assertEqual(main["note"], intro)
+
+    def test_exchange_window_is_an_update_with_end_reminder(self):
+        from providers.arknights_biligame import ArknightsBiligameProvider
+        p = ArknightsBiligameProvider()
+        p._offset = 8
+        rec = {"idx": "434", "values": ["SideStory「墟」·复刻", 2026, 8, 22, 2026, 9, 5]}
+        base = p._base_event(rec, {})
+        windows = {}
+        info = {"start": rec["start"], "stage_end": rec["end"] - dt.timedelta(days=4),
+                "exchange_end": rec["end"]}
+        p._apply(rec, base, "墟复刻", info, [], windows)
+        main, shop = windows["434"]
+        self.assertEqual(shop["category"], "update")
+        self.assertEqual(shop["parent"], main["title"])
+        self.assertEqual(shop["start"], main["start"])
+        self.assertGreater(shop["end"], main["end"])
+        self.assertEqual(shop["observe"], ["end"])
 
     def test_page_candidates_cover_rerun_and_old_style_titles(self):
         from providers.arknights_biligame import ArknightsBiligameProvider

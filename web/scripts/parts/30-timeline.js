@@ -5,6 +5,127 @@
    不依赖任何顶层 const/let/赋值，测量画布惰性挂在函数属性上。
    ═══════════════════════════════════════════════════════════════ */
 
+/* ── 时间轴[类型]：先定几何，再给每个游戏的每种类型排道 ──────
+   时间相接可以同行。类型词和系列只决定在空道中选哪条，不额外开道。 */
+function tlSigOf(title){
+  var types = ['定向','限时','限定','特许','特需','重构','累计','每日','连续','常驻','标准','中坚','高级','新手','新赛季','挑战','sidestory','微型故事集','故事集','联动','合作','寻访','作战演练','区域开放','叙事活动','趣味活动'];
+  var tags = ['复刻','返场','春节','夏季','庆典','周年','纪念','回归','预热'];
+  var text = String(title || '').toLowerCase().replace(/[「『【“《\[][^」』】”》\]]+[」』】”》\]]/g, '');
+  var found = types.filter(function (word) {
+    if (!text.includes(word)) return false;
+    text = text.split(word).join(' '); // 微型故事集只计一次
+    return true;
+  });
+  return { type: found[0], full: found.concat(tags.filter(function (word) { return text.includes(word); })).join('+') };
+}
+
+/* 兑换期等有明确范围的更新始终保留区间，点状说明牌只向右占位。 */
+function tlIsPoint(e, width){
+  if (e.kind === 'permanent') return true;
+  if (e.kind === 'open') return false;
+  return width <= 0 || (width < 44 && catOf(e) !== '更新');
+}
+
+// 最后一个点也要能向右展开。只在轴末确有点位时补足整日刻度。
+function tlPadEnd(G, events){
+  var right = G.W;
+  events.forEach(function (e) {
+    var width = e.e ? (e.e - e.s) / DAY * G.dw : 0;
+    if (!tlIsPoint(e, width)) return;
+    var x = (+e.s - G.vsMs) / DAY * G.dw + Math.max(0, width) / 2;
+    right = Math.max(right, x + 210);
+  });
+  G.totalDays = Math.ceil(right / G.dw);
+  G.W = G.totalDays * G.dw;
+  G.veMs = G.vsMs + G.totalDays * DAY;
+}
+
+function tlSlot(e, G){
+  var start = (+e.s - G.vsMs) / DAY * G.dw;
+  var end = e.kind === 'permanent' ? start : (e.e ? (+e.e - G.vsMs) / DAY * G.dw : G.W);
+  end = Math.max(start, end);
+  var width = end - start;
+  var point = tlIsPoint(e, width);
+  var x = (start + end) / 2;
+  var left = point ? x - 5 : start;
+  return { e: e, start: start, end: end, point: point, x: x, sig: tlSigOf(e.title),
+    left: left, right: point ? left + 10 + 8 + 144 : end };
+}
+
+function tlSlotOrder(a, b){
+  return a.start - b.start || b.end - a.end || (a.e.id < b.e.id ? -1 : a.e.id > b.e.id ? 1 : 0);
+}
+
+/* 子阶段可能提前占用未来的空档。检查插入点两侧，点位右界已含说明牌。 */
+function tlFit(row, slot){
+  var i = row.length;
+  while (i && row[i - 1].left > slot.left) i--;
+  var prev = row[i - 1], next = row[i];
+  if ((prev && slot.left < prev.right) || (next && slot.right > next.left)) return null;
+  return { at: i, prev: prev };
+}
+
+function tlAffinity(prev, slot, dw){
+  if (!prev || slot.start - prev.end > 45 * dw) return 0;
+  if (slot.e.seriesKey && prev.e.seriesKey === slot.e.seriesKey) return 3;
+  if (slot.sig.full && slot.sig.full === prev.sig.full) return 2;
+  return slot.sig.type && slot.sig.type === prev.sig.type ? 1 : 0;
+}
+
+function tlPack(roots, children, G){
+  var rows = [];
+  function place(slot, minRow){
+    var best = null, kids = children.get(slot.e.id);
+    for (var i = minRow; i < rows.length; i++) {
+      var fit = tlFit(rows[i], slot);
+      if (!fit) continue;
+      var affinity = tlAffinity(fit.prev, slot, G.dw);
+      // 有子阶段时，在同等条件下选下一行能直接接住子阶段的位置。
+      var adjacent = kids && rows[i + 1] && tlFit(rows[i + 1], kids[0]);
+      var score = affinity * 2 + (adjacent ? 1 : 0);
+      if (!best || score > best.score) best = { lane: i, fit: fit, score: score };
+      // 子阶段优先紧贴父项。主项只在可复用的行之间比较，不为匹配系列开新行。
+      if (minRow) break;
+    }
+    if (!best) best = { lane: rows.length, fit: { at: 0 } };
+    if (best.lane === rows.length) rows.push([]);
+    rows[best.lane].splice(best.fit.at, 0, slot);
+    if (kids) kids.forEach(function (kid) { place(kid, best.lane + 1); });
+  }
+  roots.sort(tlSlotOrder).forEach(function (slot) { place(slot, 0); });
+  return rows;
+}
+
+function tlBuildPlan(list, G){
+  return DATA.games.map(function (game) {
+    var items = list.filter(function (e) { return e.game === game.id; });
+    var hier = updateHierarchy(items), children = new Map(), roots = new Map();
+    hier.childMap.forEach(function (kids, id) {
+      children.set(id, kids.map(function (e) { return tlSlot(e, G); }).sort(tlSlotOrder));
+    });
+    items.forEach(function (e) {
+      if (hier.attachedIds.has(e.id)) return;
+      // 筛选掉父项时，更新仍留在自己游戏的「活动」竖轨，卡片保留原类别。
+      var cat = catOf(e) === '更新' ? '活动' : catOf(e);
+      if (!roots.has(cat)) roots.set(cat, []);
+      roots.get(cat).push(tlSlot(e, G));
+    });
+    var lanes = [];
+    var cats = new Set(CAT_LABELS.map(function (cat) { return cat === '更新' ? '活动' : cat; }));
+    cats.forEach(function (cat) {
+      if (!roots.has(cat)) return;
+      tlPack(roots.get(cat), children, G).forEach(function (slots) {
+        slots.forEach(function (slot, i) {
+          if (!slot.point) return;
+          slot.limitR = slots[i + 1] ? slots[i + 1].left : G.W;
+        });
+        lanes.push({ cat: cat, slots: slots });
+      });
+    });
+    return { game: game, lanes: lanes };
+  });
+}
+
 /* ── 竖轨与度量 ─────────────────────────────────────────────── */
 function tlRailW(){ return 48; }
 
@@ -92,10 +213,14 @@ function mountTimeline(list){
   var labelW = isSerial ? railW : tlLabelW();
   var prevView = timelineMount ? timelineMount.view : null;
   var G = timelineDomain();
+  tlPadEnd(G, EVENTS);
   gantt.style.setProperty('--dw', G.dw + 'px');
   gantt.style.setProperty('--rail-w', railW + 'px');
   gantt.style.width = (labelW + G.W) + 'px';
-  timelineMount = { view: state.view, list: list, labelW: labelW, railW: railW, G: G, sig: '' };
+  timelineMount = { view: state.view, list: list, labelW: labelW, railW: railW, G: G, sig: '', plan: null };
+  /* 时间轴[类型]的行归属在挂载时基于完整列表一次算定，滑动视窗只过滤显示。
+     并行模式不需要（它每项独占一行，本就稳定）。 */
+  if (isSerial) timelineMount.plan = tlBuildPlan(list, G);
 
   /* 先画一次让容器有内容可滚动，再定位：首次挂载定位到今天，日历选日定位到所选日期 */
   var targetDate = pendingDate;
@@ -124,7 +249,7 @@ function setScrollX(x, animate){
   var sc = $('#ganttScroll');
   var max = Math.max(0, sc.scrollWidth - sc.clientWidth);
   var to = Math.max(0, Math.min(max, x));
-  if (scrollAnim) cancelAnimationFrame(scrollAnim);
+  if (scrollAnim) { cancelAnimationFrame(scrollAnim); scrollAnim = 0; }
   var from = sc.scrollLeft;
   if (!animate || reducedMotion() || Math.abs(to - from) > 2600) {
     sc.scrollLeft = to;
@@ -136,7 +261,10 @@ function setScrollX(x, animate){
     var k = Math.min(1, (now - t0) / dur);
     var ease = 1 - Math.pow(1 - k, 3);
     sc.scrollLeft = from + (to - from) * ease;
-    if (k < 1) scrollAnim = requestAnimationFrame(step);
+    if (k < 1) {
+      if (timelineMount && timelineMount.view === 'serial') paintTimeline(false);
+      scrollAnim = requestAnimationFrame(step);
+    }
     else { scrollAnim = 0; paintTimeline(true); }
   };
   scrollAnim = requestAnimationFrame(step);
@@ -190,14 +318,25 @@ function paintTimeline(force){
   var sc = $('#ganttScroll'), gantt = $('#gantt');
   var V = timelineViewRange();
   syncGanttWidth(m, gantt);
-  if (!force && V.sig === m.sig) return;
-  m.sig = V.sig;
   var G = m.G;
   var t0 = G.vsMs + (V.px0 / G.dw) * DAY;
-  var t1 = G.vsMs + (V.px1 / G.dw) * DAY;
-  var visList = m.list.filter(function (e) { return eventInRange(e, t0, t1); });
-  if (m.view === 'serial') paintSerial(visList, G, V, t0, t1);
-  else paintGantt(visList, G, V, t0, t1);
+  if (m.view === 'serial') {
+    if (!force && m.px0 === V.px0 && m.viewW === V.viewW) return;
+    m.px0 = V.px0;
+    m.viewW = V.viewW;
+    var view = tlSerialView(m.plan, V, G.dw);
+    var sig = V.sig + ':' + view.sig;
+    if (force || sig !== m.sig) {
+      m.sig = sig;
+      paintSerial(view, G, V, t0);
+    }
+    view.gaps.forEach(function (height, i) { m.gaps[i].style.height = height; });
+  } else {
+    if (!force && V.sig === m.sig) return;
+    m.sig = V.sig;
+    var t1 = G.vsMs + (V.px1 / G.dw) * DAY;
+    paintGantt(m.list.filter(function (e) { return eventInRange(e, t0, t1); }), G, V, t0, t1);
+  }
   gantt.classList.toggle('is-scrolled', sc.scrollLeft > 2);
   syncBackToday();
 }
@@ -254,18 +393,19 @@ function tlPermanentIcon(){
 /* ── 统一的条目渲染：串行泳道与并行单行都调用它 ──────────────
    时间条、时间点的样式只有这一套标准，避免并行另起一套。
    ctx = { vsMs, veMs, dw, W, todayX, t0 }。 */
-function tlBarHtml(e, ctx){
+function tlBarHtml(e, ctx, slot){
   var vsMs = ctx.vsMs, veMs = ctx.veMs, dw = ctx.dw, W = ctx.W;
   var todayX = ctx.todayX, t0 = ctx.t0;
   var sT = e.s.getTime();
   var eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
   var clipped = sT < t0 - 1;
-  var zero = !!e.e && eT <= sT;
-  var left = (sT - vsMs) / DAY * dw;
-  var width = (eT - sT) / DAY * dw;
-  /* 常驻、零时长更新、极短限时都收敛成时间点，串行/并行判定一致 */
-  var pointLike = zero || e.kind === 'permanent' || (e.kind === 'timed' && !clipped && width < 44);
-  if (e.kind === 'open') {
+  var left = slot ? slot.start : (sT - vsMs) / DAY * dw;
+  var width = slot ? slot.end - slot.start : (eT - sT) / DAY * dw;
+  /* 类型模式沿用排道时的几何，避免极短活动滑过视野左边缘时变成条。 */
+  var pointLike = slot ? slot.point : tlIsPoint(e, width);
+  if (slot && slot.point) {
+    width = Math.max(0, width);
+  } else if (e.kind === 'open') {
     width = Math.max(14, (veMs - sT) / DAY * dw - 6);
   } else if (width < 10 && !pointLike) {
     left = left + width / 2 - 5;
@@ -277,24 +417,28 @@ function tlBarHtml(e, ctx){
   var cls = 'sr-bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind + (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '');
 
   if (pointLike) {
-    var cx = left + Math.max(0, width) / 2;
-    var zLeft = Math.max(0, Math.min(W - 10, cx - 5));
-    var when = zero ? fmtMDHM(e.s) : (e.kind === 'permanent' ? (fmtMDHM(e.s) + ' 起') : (fmtMDHM(e.s) + ' → ' + fmtMDHM(e.e)));
+    var cx = slot ? slot.x : left + Math.max(0, width) / 2;
+    var zLeft = slot ? Math.max(0, Math.min(W - 10, slot.left)) : Math.max(0, Math.min(W - 10, cx - 5));
+    var when = e.kind === 'permanent' || cat === '更新' ? '' :
+      fmtMDHM(e.s) + (eT > sT ? ' → ' + fmtMDHM(e.e) : '');
     var relFull = e.status === 'ended' ? '已结束' : relLabel(e);
     var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
     /* 时间点只保留符号：更新=箭头，常驻=∞；不再附加文字方框 */
     var pointIco = (e.kind === 'permanent') ? tlPermanentIcon() : tlPointIcon();
-    return '<div class="' + cls + ' sr-point" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
+    var limits = ' data-r="' + (slot ? slot.limitR : W) + '"';
+    return '<div class="' + cls + ' sr-point"' + limits + ' data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
       pointIco +
       '<div class="sr-note"><span class="sr-note-in">' +
         '<span class="sr-ico">' + catIcon(cat) + '</span>' +
         '<span class="sr-name">' + esc(e.title) + '</span>' +
-        '<span class="sr-when">' + esc(when) + '</span>' +
+        (when ? '<span class="sr-when">' + esc(when) + '</span>' : '') +
         '<span class="sr-rel"><span class="sr-full">' + esc(relFull) + '</span><span class="sr-mini">' + esc(relMiniTxt) + '</span></span>' +
       '</span></div>' +
     '</div>';
   }
 
+  var rangeUpdate = cat === '更新';
+  if (rangeUpdate) cls += ' sr-update-range';
   var realW = Math.max(10, width);
   var progW = null;
   if (e.status === 'ongoing' && e.e) {
@@ -307,6 +451,7 @@ function tlBarHtml(e, ctx){
   return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
     '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
     '<div class="sr-in">' +
+      (rangeUpdate ? tlPointIcon() : '') +
       '<span class="sr-ico">' + catIcon(cat) + '</span>' +
       '<span class="sr-name">' + esc(e.title) + '</span>' +
       '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
@@ -365,99 +510,93 @@ function paintGantt(visList, G, V, t0, t1){
   layoutSerialBars(gantt, V.px0, V.px1);
 }
 
-/* ── 串行视图 ───────────────────────────────────────────────── */
-function paintSerial(visList, G, V, t0, t1){
-  var gantt = $('#gantt');
-  var labelW = timelineMount ? timelineMount.labelW : tlRailW();
-  var vsMs = G.vsMs, veMs = G.veMs, dw = G.dw, W = G.W, todayX = G.todayX;
-
-  var h = headHtml(G, labelW, V);
-  /* 竖轨合并：相邻同类行只在该组首行显示图标+竖排类型名；「更新」在竖轨上并入「活动」 */
-  var railPrev = null;
-
-  /* 时间条/时间点与并行共用 tlBarHtml 唯一实现 */
-  var barCtx = { vsMs: vsMs, veMs: veMs, dw: dw, W: W, todayX: todayX, t0: t0 };
-  var barOf = function (e) { return tlBarHtml(e, barCtx); };
-
-  var hier = updateHierarchy(visList);
-  var childMap = hier.childMap, attachedIds = hier.attachedIds;
-  var byStart = function (a, b) { return (a.s - b.s) || ((a.e || a.s) - (b.e || b.s)); };
-  var lanesOf = function (items) {
-    var lanes = [];
-    items.slice().sort(byStart).forEach(function (e) {
-      var st = e.s.getTime();
-      var en = e.e ? e.e.getTime() : Infinity;
-      var lane = lanes.find(function (L) { return L.end <= st; });
-      if (!lane) { lane = { end: -Infinity, items: [] }; lanes.push(lane); }
-      lane.items.push(e);
-      lane.end = Math.max(lane.end, en);
+/* ── 时间轴[类型]：横滚只裁切既定的行，绝不重排 ───────────────
+   在视窗外用一小段水平距离连续收放空道。高度只取决于卷动位置，
+   往返、拖动滚动条、直接选日结果相同。日期刻度没变时只更新留白。 */
+function tlSerialView(plan, V, dw){
+  var groups = [], key = [], gaps = [];
+  var buffer = 4 * dw;
+  plan.forEach(function (group) {
+    var rows = [], items = [], nearest = Infinity;
+    group.lanes.forEach(function (lane, index) {
+      var visible = [], distance = Infinity;
+      lane.slots.forEach(function (slot) {
+        var d = Math.max(slot.start - V.px1, V.px0 - slot.end);
+        distance = Math.min(distance, d);
+        if (d > 0) return;
+        visible.push(slot);
+        items.push(slot.e);
+        key.push(slot.e.idx + (slot.start < V.px0 ? '-' : '+'));
+      });
+      if (distance >= buffer) return;
+      nearest = Math.min(nearest, distance);
+      var weight = Math.min(1, 1 - distance / buffer);
+      rows.push({ lane: index, cat: lane.cat, slots: visible, weight: weight });
+      if (!visible.length) key.push(group.game.id + '/' + index);
     });
-    return lanes.map(function (L) { return L.items; });
-  };
-  var laneHtml = function (evs, opts) {
-    opts = opts || {};
-    var cat = opts.sub ? '更新' : catOf(evs[0]);
-    var key = catKey(cat);
-    /* 竖轨：更新归入活动；连续同类的后续行只保留底色，不重复图标与文字 */
-    var railCat = (cat === '更新') ? '活动' : cat;
-    var railBlank = (railCat === railPrev);
-    railPrev = railCat;
-    return '<div class="g-row sr-lane' + (opts.sub ? ' sr-sub' : '') + ' cat-' + key + '">' +
-        tlRailCatHtml(railCat, railBlank) +
-        '<div class="g-track" style="width:' + W + 'px">' +
-          evs.map(barOf).join('') +
-        '</div>' +
-      '</div>';
-  };
+    if (!rows.length) return;
+    if (!items.length) gaps.push((1 - nearest / buffer) * 36 + 'px');
+    rows.forEach(function (row) {
+      if (!row.slots.length) gaps.push('calc(var(--row-h) * ' + row.weight.toFixed(4) + ')');
+    });
+    groups.push({ game: group.game, items: items, rows: rows });
+  });
+  if (!groups.some(function (group) { return group.items.length; })) return { groups: [], gaps: [], sig: '' };
+  return { groups: groups, gaps: gaps, sig: key.join(',') };
+}
 
-  for (var gi = 0; gi < DATA.games.length; gi++) {
-    var g = DATA.games[gi];
-    var rows = visList.filter(function (e) { return e.game === g.id; });
-    if (!rows.length) continue;
-    h += '<div class="g-row sr-group game-' + esc(g.id) + '">' + tlRailBandHtml(gameCode(g.id)) +
-      '<div class="sr-group-in">' + groupName(g, rows) + '</div>' +
-      '<div class="sr-group-track" aria-hidden="true"></div></div>';
-    railPrev = null; // 分组行截断竖轨合并
-
-    CAT_LABELS.forEach(function (cat) {
-      if (cat === '更新') {
-        var upd = rows.filter(function (e) { return catOf(e) === '更新' && !attachedIds.has(e.id); });
-        if (!upd.length) return;
-        lanesOf(upd).forEach(function (evs) { h += laneHtml(evs); });
+function paintSerial(view, G, V, t0){
+  var gantt = $('#gantt'), labelW = timelineMount.labelW;
+  var barCtx = { vsMs: G.vsMs, veMs: G.veMs, dw: G.dw, W: G.W, todayX: G.todayX, t0: t0 };
+  var h = headHtml(G, labelW, V);
+  var focus = document.activeElement;
+  var focusId = gantt.contains(focus) && focus.matches('.sr-bar') ? focus.dataset.i : null;
+  view.groups.forEach(function (group) {
+    var g = group.game, prev = null;
+    if (group.items.length) {
+      h += '<div class="g-row sr-group game-' + esc(g.id) + '">' + tlRailBandHtml(gameCode(g.id)) +
+        '<div class="sr-group-in">' + groupName(g, group.items) + '</div>' +
+        '<div class="sr-group-track" aria-hidden="true"></div></div>';
+    } else {
+      h += '<div class="sr-gap" aria-hidden="true"></div>';
+    }
+    group.rows.forEach(function (row) {
+      if (!row.slots.length) {
+        h += '<div class="sr-gap" aria-hidden="true">' + tlRailCatHtml(row.cat, true) + '</div>';
         return;
       }
-      var main = rows.filter(function (e) { return catOf(e) === cat && !attachedIds.has(e.id); });
-      if (!main.length) return;
-
-      var series = new Map();
-      main.forEach(function (e) {
-        var key = e.seriesKey || titleNorm(e.title);
-        if (!series.has(key)) series.set(key, []);
-        series.get(key).push(e);
-      });
-      var blocks = Array.from(series.values())
-        .map(function (evs) { return evs.slice().sort(byStart); })
-        .sort(function (a, b) { return (a[0].s - b[0].s) || (a[0].idx - b[0].idx); });
-
-      blocks.forEach(function (evs) {
-        lanesOf(evs).forEach(function (laneEvs) {
-          h += laneHtml(laneEvs);
-          laneEvs.forEach(function (e) {
-            var kids = childMap.get(e.id);
-            if (!kids || !kids.length) return;
-            lanesOf(kids).forEach(function (kevs) { h += laneHtml(kevs, { sub: true }); });
-          });
-        });
-      });
+      var sub = row.slots.every(function (s) { return catOf(s.e) === '更新'; });
+      h += '<div class="g-row sr-lane cat-' + catKey(row.cat) + (sub ? ' sr-sub' : '') +
+        '" data-lane="' + row.lane + '">' + tlRailCatHtml(row.cat, prev === row.cat) +
+        '<div class="g-track" style="width:' + G.W + 'px">' +
+        row.slots.map(function (s) { return tlBarHtml(s.e, barCtx, s); }).join('') + '</div></div>';
+      prev = row.cat;
     });
-  }
-
-  if (!visList.length) {
+  });
+  if (!view.groups.length) {
     h += '<div class="g-row sr-none">' + tlRailPlainHtml() + '<span class="sr-none-in">' + EMPTY_VIEW_TEXT + '</span></div>';
   }
-
-  gantt.innerHTML = h + '<div class="today-line g-today" style="left:' + (labelW + todayX).toFixed(1) + 'px"></div>';
+  gantt.innerHTML = h + '<div class="today-line g-today" style="left:' + (labelW + G.todayX).toFixed(1) + 'px"></div>';
+  timelineMount.gaps = $$('.sr-gap', gantt);
   layoutSerialBars(gantt, V.px0, V.px1);
+  if (focusId != null) {
+    var next = gantt.querySelector('.sr-bar[data-i="' + focusId + '"]');
+    if (next) next.focus({ preventScroll: true });
+  }
+}
+
+/* 瞬时说明牌始终位于图标右侧。按同行下一项和视野右缘缩短，禁止镜像。 */
+function tlPointNotes(points, px1){
+  points.forEach(function (b) {
+    var start = parseFloat(b.style.left) + 5 + 10;
+    var available = Number(b.dataset.r) - start - 4;
+    var width = Math.floor(Math.min(available, Math.max(0, px1 - start)));
+    b.classList.toggle('sr-brief', width < 320);
+    b.classList.toggle('sr-title-only', width < 210);
+    var note = b.querySelector('.sr-note');
+    note.style.maxWidth = width + 'px';
+    note.style.display = width < 30 ? 'none' : '';
+  });
 }
 
 /* ── 串行条分档与说明牌避让 ─────────────────────────────────── */
@@ -467,39 +606,14 @@ function layoutSerialBars(gantt, px0, px1){
   var TIERS = ['sr-c1', 'sr-c2', 'sr-c3', 'sr-c4', 'sr-c5'];
   var NEXT = { '': 'sr-c1', 'sr-c1': 'sr-c2', 'sr-c2': 'sr-c3', 'sr-c3': 'sr-c4', 'sr-c4': 'sr-c5' };
 
-  /* 并行条复用本函数做分档：并入 g-item 行，点/签名逻辑对它们自然为空 */
+  /* 两种时间轴共用宽度分档，类型模式还要处理同一行的条和点。 */
   var rows = $$('.sr-lane', gantt).concat($$('.g-row.g-item:not(.sr-lane)', gantt));
   rows.forEach(function (row) {
     var bars = $$('.sr-bar:not(.sr-point)', row).map(function (b) {
       return { b: b, l: parseFloat(b.style.left) || 0, w: parseFloat(b.style.width) || 0 };
     });
     var points = $$('.sr-bar.sr-point', row);
-    var info = null;
-    if (points.length) {
-      info = points.map(function (b) {
-        var note = b.querySelector('.sr-note');
-        return { b: b, note: note, x: (parseFloat(b.style.left) || 0) + 5, w: note ? note.getBoundingClientRect().width : 0 };
-      });
-      info.forEach(function (p, i) {
-        var prevX = i > 0 ? info[i - 1].x : px0;
-        var nextX = i < info.length - 1 ? info[i + 1].x : px1;
-        var gapL = p.x - prevX, gapR = nextX - p.x;
-        var viewL = p.x - px0, viewR = px1 - p.x;
-        var need = p.w + 22;
-        /* 同一行若混排条与时间节点，标签不能压到条上 */
-        var zoneL = p.x - 10 - p.w - 8, zoneR = p.x + 10 + p.w + 8;
-        var hitR = bars.some(function (x) { return p.x + 10 < x.l + x.w && zoneR > x.l; });
-        var hitL = bars.some(function (x) { return zoneL < x.l + x.w && p.x - 10 > x.l; });
-        /* 代价：压条 < 压邻点 < 超出右缘（可滚动） < 超出左缘（会被竖轨遮住） */
-        var costR = (hitR ? 8000 : 0) +
-          (gapR < need ? 6000 + (need - gapR) : 0) +
-          (viewR < need ? 1500 + (need - viewR) : 0);
-        var costL = (hitL ? 8000 : 0) +
-          (gapL < need ? 6000 + (need - gapL) : 0) +
-          (viewL < need ? 12000 + (need - viewL) * 2 : 0);
-        p.b.classList.toggle('sr-left', costL < costR);
-      });
-    }
+    if (points.length) tlPointNotes(points, px1);
 
     if (!bars.length) return;
     bars.forEach(function (x) {
@@ -510,10 +624,15 @@ function layoutSerialBars(gantt, px0, px1){
       /* 左端被视野裁掉的长条：条内信息只按「从竖轨右缘到条尾」的可见宽度排版 */
       var inEl = b.querySelector('.sr-in');
       var w = x.w;
-      if (b.classList.contains('clip-left') && inEl) {
+      if (row.classList.contains('sr-lane') && inEl) {
+        w = Math.max(0, Math.min(x.l + x.w, px1) - Math.max(px0, x.l));
+        inEl.style.maxWidth = w.toFixed(1) + 'px';
+      } else if (b.classList.contains('clip-left') && inEl) {
         w = Math.max(0, Math.min(x.w, x.l + x.w - px0));
         inEl.style.maxWidth = w.toFixed(1) + 'px';
       }
+      // 范围更新的 ↘ 位于条内，和类别块一起随左缘吸附，实际起止及进度不变。
+      if (b.classList.contains('sr-update-range')) w -= 16 + m.gap;
       var rel = e.status === 'ended' ? '已结束' : relLabel(e);
       var mini = e.status === 'ended' ? '已结束' : relMini(e);
       var whenEl = b.querySelector('.sr-when');
