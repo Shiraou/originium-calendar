@@ -134,7 +134,7 @@ html.dark .sec-slider span{background:#d9d9d9;}
   .sec-meta{display:none;}
 }
 
-/* ── 筛选条：左右两组对称控制带（左：游戏分段 + 搜索；右：类型 + 状态） ── */
+/* ── 筛选条：宽屏一行左右对称；按宽度渐进拆行，拆行后一律左对齐 ── */
 .toolbar{
   display:flex;
   justify-content:space-between;
@@ -155,9 +155,34 @@ html.dark .sec-slider span{background:#d9d9d9;}
 .tb-left{justify-content:flex-start;}
 .tb-right{margin-left:auto;justify-content:flex-end;}
 .tb-left #gameSeg{flex:none;}
-/* 搜索宽度保持 32px 高，作为左组收尾；窄屏在下面改满行 */
+/* 搜索宽度保持 32px 高，作为左组收尾；窄屏在下面与游戏分段同行 */
 .toolbar .search{flex:0 1 176px;min-width:128px;max-width:200px;}
 
+/* 宽屏一行对称：1440 等被右栏挤窄的档位适度压缩胶囊/间距，确保仍是一行 */
+@media (min-width:1400px) and (max-width:1679px){
+  .toolbar{gap:6px 10px;}
+  .tb-left,.tb-right{gap:6px;}
+  .toolbar .seg-btn{padding-inline:7px;gap:4px;}
+  .toolbar .chips{gap:4px;}
+  .toolbar .chip{height:26px;padding-inline:6px;font-size:11px;}
+  .toolbar .chip-label{font-size:11px;}
+  .toolbar .search{flex-basis:132px;min-width:120px;}
+}
+
+/* 一行放不下：两组各占满一行，统一左对齐（去掉 .tb-right 的右推） */
+@media (max-width:1399px){
+  .tb-left,.tb-right{
+    width:100%;
+    margin-left:0;
+    justify-content:flex-start;
+  }
+  .toolbar .chips{gap:4px;}
+  .toolbar .tb-right{gap:6px;}
+  .toolbar .chip{height:26px;padding-inline:7px;font-size:11px;}
+  .toolbar .chip-label{font-size:11px;}
+}
+
+/* 手机：三行——「游戏 + 搜索」/「类型」/「状态」，都左对齐 */
 @media (max-width:640px){
   .toolbar{
     flex-direction:column;
@@ -165,9 +190,20 @@ html.dark .sec-slider span{background:#d9d9d9;}
     gap:8px;
     padding:8px 10px;
   }
-  .tb-left,.tb-right{width:100%;justify-content:flex-start;}
-  .tb-right{margin-left:0;}
-  .toolbar .search{flex:1 1 100%;max-width:none;}
+  .tb-left,.tb-right{width:100%;justify-content:flex-start;margin-left:0;}
+  /* 关键：把类型与状态拆成各自一行，而不是挤在同一行 */
+  .tb-right{flex-direction:column;align-items:flex-start;}
+  /* 搜索与游戏分段同行：flex-basis 归零后分剩余空间，避免按 input 固有宽度折行 */
+  .toolbar .search{flex:1 1 0;min-width:96px;max-width:none;}
+  .toolbar .seg-btn{padding-inline:7px;font-size:11px;gap:4px;}
+  .toolbar .chip{height:24px;padding-inline:5px;font-size:11px;}
+}
+/* 320 级极窄屏：进一步收胶囊字号/内边距，保证整字不被截断 */
+@media (max-width:360px){
+  .toolbar .chip{padding-inline:4px;font-size:10px;}
+  .toolbar .chip-label{font-size:10px;}
+  .toolbar .seg-btn{padding-inline:6px;font-size:10px;}
+  .toolbar .search{min-width:80px;}
 }
 
 /* ── 统计块：左缘墨线，无卡片；主项 48px，普通项 36px；主项带 gain 增量签 ── */
@@ -185,7 +221,23 @@ html.dark .sec-slider span{background:#d9d9d9;}
   font-variant-numeric:tabular-nums;
 }
 .stat .micro .sl{color:var(--ink-tertiary);}
-.stat-val{display:flex;align-items:baseline;gap:6px;margin:0;flex-wrap:nowrap;}
+.stat-val{--sg:6px;display:flex;align-items:baseline;gap:var(--sg);margin:0;flex-wrap:nowrap;}
+/* 隐藏的同字体基准桩（宽 0 的「0」）：让主项 48px 与普通项 36px 的数字共享同一条基线，
+   各行数字的字形下沿因此严格落在同一水平线上；负 margin 抵消 flex gap 的占位 */
+.stat-val::before{
+  content:"0";
+  flex:none;
+  width:0;
+  margin-right:calc(-1 * var(--sg));
+  overflow:hidden;
+  visibility:hidden;
+  font-family:var(--font-tech);
+  font-size:3rem;
+  line-height:1;
+  font-weight:500;
+  letter-spacing:-.02em;
+  white-space:nowrap;
+}
 .stat-num{
   font-family:var(--font-tech);
   font-size:2.25rem;            /* 36px */
@@ -202,6 +254,8 @@ html.dark .sec-slider span{background:#d9d9d9;}
   line-height:1;
   font-weight:500;
   color:var(--ink-secondary);
+  /* 中文字形底部比 Bahnschrift 数字基线低约 1px，上移 1px 让「项」与数字底边齐平 */
+  transform:translateY(-1px);
 }
 /* 增量签：直角实色 gain 标签（两主题同色），墨字等宽数字，不带百分号 */
 .stat-delta{
@@ -234,7 +288,8 @@ html.dark .sec-slider span{background:#d9d9d9;}
   .stats .stat:last-child:nth-child(odd){grid-column:1 / -1;}
   .stat-num{font-size:2rem;}
   .stat.is-key .stat-num{font-size:2.25rem;}
-  .stat-val{gap:4px;}
+  .stat-val{--sg:4px;}
+  .stat-val::before{font-size:2.25rem;}
 }
 
 /* ── 近期关注：ScrollArea（约 4.5 条可见）+ 自定义滚动条 + 单一「查看全部」 ── */
@@ -247,7 +302,8 @@ html.dark .sec-slider span{background:#d9d9d9;}
 .rd-body{position:relative;}
 .rd-scroll{
   overflow-y:auto;
-  overscroll-behavior:contain;
+  /* 到顶/到底后允许滚动自然穿透到整页（由 20-sections.js 的边界 wheel/touchmove 监听守护） */
+  overscroll-behavior:auto;
   scrollbar-width:none;
   -ms-overflow-style:none;
   max-height:calc(var(--rd-h) * 4.5);

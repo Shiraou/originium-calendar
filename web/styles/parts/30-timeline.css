@@ -37,6 +37,8 @@
 .g-rail.rail-head{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--band-ink) 24%,transparent);}
 .g-rail.rail-plain{background:var(--surface-sunken);color:var(--ink-tertiary);}
 .g-rail.rail-plain .rail-txt{font-family:var(--font-tech);font-size:10px;}
+/* 竖轨图标不随活动状态降调：已结束行仍保持与进行中相同的类别色相与清晰度 */
+.g-rail,.g-rail .rail-ico,.g-rail .rail-ico .ico{filter:none;opacity:1;}
 
 /* ── 表头：sticky 压在所有行之上；轴条 + 日格 + 锚 + 竖向虚线 ── */
 .g-head{z-index:10;height:44px;background:var(--surface);}
@@ -52,6 +54,9 @@
 }
 .t-day{font-size:10px;letter-spacing:.02em;}
 .t-anchor{box-shadow:0 0 0 1px color-mix(in srgb,var(--band) 60%,transparent);}
+/* 今日日期锚：注册色洋红底 + 反白字（替换旧墨底），小三角同用反白色 */
+.t-anchor.is-today{background:var(--reg-magenta);color:var(--band-ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--reg-magenta) 60%,transparent);}
+.t-anchor.is-today::before{background:var(--band-ink);}
 
 /* ── 行与标签列 ───────────────────────────────────────────── */
 .g-row{position:relative;z-index:auto;}
@@ -70,87 +75,16 @@
 /* 已结束：标题与图标保持正常对比，不再整体变灰 */
 .g-row.st-ended .r-meta .m-rel{color:var(--ink);}
 
-/* ── 今天：2px 信号黄竖线，条目之上、sticky 列之下 ─────────── */
+/* ── 今天：2px 注册色洋红竖线，条目之上、sticky 列之下 ─────── */
 .today-line{z-index:4;}
+#gantt .today-line{border-left-color:var(--reg-magenta);}
 
-/* ── 并行条 .bar：ItemSlot 卡片 ───────────────────────────── */
-.bar{
-  position:absolute; top:50%; transform:translateY(-50%); height:var(--bar-h); min-width:10px;
-  display:flex; align-items:center; gap:6px; padding:0 8px 0 4px; z-index:2; cursor:pointer; overflow:hidden;
-  background-color:var(--surface-raised);
-  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border:1px solid var(--line);
-  color:var(--ink); font-size:12px; font-weight:500; white-space:nowrap;
-  transition:background-color var(--d-fast) var(--ease-standard),border-color var(--d-fast) var(--ease-standard);
-}
-.bar.state-ongoing{
-  background-color:var(--surface-raised);
-  background-image:
-    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
-    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border:1px solid var(--line); color:var(--ink);
-}
-.bar.state-upcoming{
-  background-color:var(--surface-raised);
-  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border:1px solid var(--line-strong); color:var(--ink);
-}
-/* 已结束：与进行中同一套「淡类别蒙版 + 底缘信号黄进度」，由 JS 把进度铺满 100% */
-.bar.state-ended{
-  background-color:var(--surface-raised);
-  background-image:
-    linear-gradient(to top, var(--line) 0 3px, transparent 3px),
-    linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border:1px solid var(--line); color:var(--ink);
-}
-.bar.state-permanent{
-  background-color:var(--surface-raised);
-  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border:1px solid var(--line); color:var(--ink);
-}
-.bar.state-ongoing,.sr-bar.state-ongoing{--srrel:var(--success);--srrel-on:var(--on-success);}
-.bar.state-upcoming,.sr-bar.state-upcoming{--srrel:var(--control);--srrel-on:var(--on-control);}
-.bar.state-permanent,.sr-bar.state-permanent{--srrel:var(--surface-muted);--srrel-on:var(--ink-secondary);}
-.bar.state-ended,.sr-bar.state-ended{--srrel:var(--surface-muted);--srrel-on:var(--ink);}
-.bar.urgent,.sr-bar.urgent{--srrel:var(--danger);--srrel-on:var(--on-danger);}
-
-.bar .b-ico{
-  width:18px;height:18px;flex:none;display:grid;place-items:center;position:relative;z-index:1;
-  background:var(--cc-tile,var(--ink));color:var(--cc-on,#fff);
-}
-.bar .b-ico .ico{width:12px;height:12px;display:block;}
-/* 并行条内：更新标志 → 类型图标 → 活动名 + 截止时间（不再写文字类型标签） */
-.bar .b-upd{
-  flex:none;height:18px;padding:0 4px;display:inline-flex;align-items:center;position:relative;z-index:1;
-  font-family:var(--font-sans);font-size:10px;font-weight:500;line-height:1;white-space:nowrap;
-  color:var(--ink-secondary);background:var(--surface);border:1px solid var(--line-strong);
-}
-.bar .b-name{
-  flex:0 1 auto;min-width:0;position:relative;z-index:1;
-  font-family:var(--font-sans);font-size:12.5px;font-weight:600;line-height:1.15;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-}
-.bar .b-when{
-  margin-left:auto;flex:none;position:relative;z-index:1;
-  font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;
-  font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-secondary);
-}
-.bar .b-rel{
-  margin-left:auto;flex:none;height:19px;padding:0 7px;display:inline-flex;align-items:center;position:relative;z-index:1;
-  font-family:var(--font-tech);font-size:12px;font-weight:500;line-height:1;letter-spacing:.01em;
-  font-variant-numeric:tabular-nums;white-space:nowrap;overflow:visible;text-overflow:clip;
-  border-radius:999px;color:var(--srrel-on,var(--on-control));background:var(--srrel,var(--control));
-}
-/* 窄条：强化底部类别色，最小 10px 也能凭颜色分辨 */
-.bar.bar-sm{
-  padding:0;justify-content:center;
-  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
-  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
-}
-.bar.bar-sm.state-ended{
-  background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
-  border-color:color-mix(in srgb,var(--cc) 50%,var(--line));
-}
+/* ── 并行条：与串行条共用 .sr-bar ItemSlot 结构，不再保留独立视觉语言 ── */
+.sr-bar.state-ongoing{--srrel:var(--success);--srrel-on:var(--on-success);}
+.sr-bar.state-upcoming{--srrel:var(--control);--srrel-on:var(--on-control);}
+.sr-bar.state-permanent{--srrel:var(--surface-muted);--srrel-on:var(--ink-secondary);}
+.sr-bar.state-ended{--srrel:var(--surface-muted);--srrel-on:var(--ink);}
+.sr-bar.urgent{--srrel:var(--danger);--srrel-on:var(--on-danger);}
 
 /* ── 进度：淡类别蒙版 + 信号黄底边线（剩余部分为淡轨道线） ── */
 .bar .bar-prog,.sr-bar .bar-prog{
@@ -248,6 +182,12 @@
   font-family:var(--font-sans);font-size:13px;font-weight:600;line-height:1.2;letter-spacing:.01em;
   overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;
 }
+/* 并行条保留的条内截止时间：与说明牌 sr-when 同一套等宽小字 */
+.sr-bar .sr-when{
+  flex:none;position:relative;z-index:2;
+  font-family:var(--font-tech);font-size:11px;font-weight:500;line-height:1;
+  font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink-secondary);
+}
 .sr-cat{
   flex:none;height:20px;padding:0 6px;display:inline-flex;align-items:center;line-height:1;
   font-family:var(--font-sans);font-size:11px;font-weight:500;color:var(--ink-secondary);
@@ -267,8 +207,9 @@
   mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 80%,transparent 100%);
 }
 
-/* 串行条内分档：文字一律收在条框内，窄条保留类别色块/图标 */
+/* 条内分档：文字一律收在条框内，窄条保留类别色块/图标；并行条截止时间在 c2 及以下让位给状态胶囊 */
 .sr-bar .sr-rel .sr-mini{display:none;}
+.sr-bar.sr-c2 .sr-when,.sr-bar.sr-c3 .sr-when,.sr-bar.sr-c4 .sr-when,.sr-bar.sr-c5 .sr-when{display:none;}
 .sr-bar.sr-c1 .sr-in{padding:0 8px 0 5px;gap:7px;}
 .sr-bar.sr-c1 .sr-cat{display:none;}
 .sr-bar.sr-c2 .sr-in{padding:0 6px 0 5px;gap:6px;}
@@ -325,8 +266,6 @@
 
 /* ── 悬停：描边加深，行底半透明（不遮点阵） ───────────────── */
 @media (hover:hover){
-  .bar:hover{border-color:var(--line-strong);}
-  .bar.state-upcoming:hover{border-color:var(--ink-secondary);}
   .sr-bar:hover .sr-bg{border-color:var(--line-strong);}
   .sr-bar.state-upcoming:hover .sr-bg{border-color:var(--ink-secondary);}
   .sr-point:hover .sr-note{
@@ -359,12 +298,7 @@
   .sr-bar.sr-c2 .sr-in{padding:0 4px 0 4px;gap:4px;}
   .sr-bar.sr-c3 .sr-in{padding:0 3px;gap:3px;}
   .sr-bar.sr-c3 .sr-rel{padding:0 4px;font-size:10px;}
-  .bar{padding:0 5px 0 3px;gap:4px;}
-  .bar .b-ico{width:16px;height:16px;}
-  .bar .b-ico .ico{width:11px;height:11px;}
-  .bar .b-name{font-size:11.5px;}
-  .bar .b-when{font-size:10px;}
-  .bar .b-rel{height:19px;padding:0 5px;font-size:11px;}
+  .sr-bar .sr-when{font-size:10px;}
   .sr-note{height:30px;gap:5px;padding:0 5px 0 3px;}
   .sr-point.sr-left .sr-note{padding:0 3px 0 5px;}
   .sr-note .sr-ico{width:20px;height:20px;}
@@ -375,6 +309,93 @@
 
 /* ── 高对比 / 打印：去掉纹理层，保留色块与文字 ────────────── */
 @media (forced-colors:active), print{
-  .sr-group-track,.g-row.g-group .g-track{background:var(--band) !important;}
-  .bar.state-ended,.sr-bar.state-ended .sr-bg,.sr-point.state-ended .sr-note{background-image:none !important;}
+  .sr-group-track,.g-row.g-group .g-track{background:var(--grp-bg,var(--band)) !important;}
+  .sr-bar.state-ended .sr-bg,.sr-point.state-ended .sr-note{background-image:none !important;}
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   分组横条 · 游戏注册色（明日方舟 亮蓝 / 终末地 亮黄）
+   整条横条：注册色底 + 固定墨色文字与低透明墨色斜纹；深浅主题一致
+   ═══════════════════════════════════════════════════════════════ */
+.sr-group,.g-row.g-group{
+  --grp-bg:var(--band); --grp-ink:var(--band-ink);
+  --grp-code:color-mix(in srgb,var(--band-ink) 62%,transparent);
+  --grp-hatch:var(--hatch-band);
+}
+.sr-group.game-arknights,.g-row.g-group.game-arknights{
+  --grp-bg:var(--reg-cyan); --grp-ink:#191919;
+  --grp-code:color-mix(in srgb,#191919 72%,transparent);
+  --grp-hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,#191919 14%,transparent) 0 1.5px,transparent 0 calc(var(--hatch-size) * .7071));
+}
+.sr-group.game-endfield,.g-row.g-group.game-endfield{
+  --grp-bg:var(--reg-yellow); --grp-ink:#191919;
+  --grp-code:color-mix(in srgb,#191919 72%,transparent);
+  --grp-hatch:repeating-linear-gradient(-45deg,color-mix(in srgb,#191919 14%,transparent) 0 1.5px,transparent 0 calc(var(--hatch-size) * .7071));
+}
+.sr-group.game-arknights,.sr-group.game-endfield,
+.g-row.g-group.game-arknights,.g-row.g-group.game-endfield{background-color:var(--grp-bg);}
+/* 串行：左侧 ARK/ENDF 竖轨块 + 分组标签底（纯色注册色），右侧斜纹轨道 */
+.sr-group.game-arknights .g-rail.rail-band,.sr-group.game-endfield .g-rail.rail-band{
+  background:var(--grp-bg); color:var(--grp-ink);
+  border-right-color:color-mix(in srgb,var(--grp-ink) 18%,transparent);
+}
+.sr-group.game-arknights .sr-group-in,.sr-group.game-endfield .sr-group-in{background:var(--grp-bg);}
+.sr-group.game-arknights .sr-group-track,.sr-group.game-endfield .sr-group-track{
+  background-color:var(--grp-bg); background-image:var(--grp-hatch); background-attachment:fixed;
+}
+/* 并行：分组标签底 + 斜纹轨道 */
+.g-row.g-group.game-arknights .g-label,.g-row.g-group.game-endfield .g-label{background:var(--grp-bg);}
+.g-row.g-group.game-arknights .g-track,.g-row.g-group.game-endfield .g-track{
+  background-color:var(--grp-bg); background-image:var(--grp-hatch); background-attachment:fixed;
+}
+/* 分组行内文字与标记：统一固定墨色，代号/计数用低透明墨色 */
+.sr-group.game-arknights .g-name,.sr-group.game-endfield .g-name,
+.g-row.g-group.game-arknights .g-name,.g-row.g-group.game-endfield .g-name{color:var(--grp-ink);}
+.sr-group.game-arknights .g-name .gmark,.sr-group.game-endfield .g-name .gmark,
+.g-row.g-group.game-arknights .g-name .gmark,.g-row.g-group.game-endfield .g-name .gmark{background:var(--grp-ink);}
+.sr-group.game-arknights .g-name .gcode,.sr-group.game-arknights .g-name em,.sr-group.game-arknights .g-name .g-mini,
+.sr-group.game-endfield .g-name .gcode,.sr-group.game-endfield .g-name em,.sr-group.game-endfield .g-name .g-mini,
+.g-row.g-group.game-arknights .g-name .gcode,.g-row.g-group.game-arknights .g-name em,.g-row.g-group.game-arknights .g-name .g-mini,
+.g-row.g-group.game-endfield .g-name .gcode,.g-row.g-group.game-endfield .g-name em,.g-row.g-group.game-endfield .g-name .g-mini{color:var(--grp-code);}
+
+/* ═══════════════════════════════════════════════════════════════
+   已过期（已结束）不灰化：图标保持类别满色色相，文字保持墨色
+   明确覆盖 app.css 旧规则（.sr-bar.state-ended .sr-ico 等）
+   ═══════════════════════════════════════════════════════════════ */
+.sr-bar.state-ended{
+  --srbg:var(--surface-raised); --srink:var(--ink);
+  --srrel:var(--surface-muted); --srrel-on:var(--ink);
+}
+.sr-bar.state-ended .sr-ico{background:var(--cc-tile,var(--ink));color:var(--cc-on,#fff);filter:none;opacity:1;}
+.sr-bar.state-ended .sr-cat{color:var(--ink);}
+.sr-bar.state-ended .sr-name{color:var(--ink);}
+.sr-point.state-ended .sr-note .sr-name{color:var(--ink);}
+.sr-point.state-ended .sr-note .sr-when{color:var(--ink-secondary);}
+
+/* ═══════════════════════════════════════════════════════════════
+   文字基线对齐：分组名（中文/代号/项数/状态计数）与更新说明牌
+   （图标 + 名称 + 时间 + 状态胶囊）各自成一条基线整齐的排
+   ═══════════════════════════════════════════════════════════════ */
+.sr-group .g-name,.g-row.g-group .g-name{align-items:baseline;line-height:1.2;}
+.sr-group .g-name .gmark,.g-row.g-group .g-name .gmark{align-self:center;}
+.sr-group .g-name .gcode,.sr-group .g-name em,.sr-group .g-name .g-mini,
+.g-row.g-group .g-name .gcode,.g-row.g-group .g-name em,.g-row.g-group .g-name .g-mini{line-height:1.2;}
+.sr-group .g-name .g-mini,.g-row.g-group .g-name .g-mini{align-items:baseline;}
+/* 并行分组标签列宽固定（--label-w）：状态计数收为第二行，避免横向溢出到时间网格 */
+.g-row.g-group .g-name{flex-wrap:wrap;row-gap:0;}
+.g-row.g-group .g-name .g-mini{flex:0 0 100%;margin-left:0;font-size:11px;}
+
+.sr-note-in{display:inline-flex;align-items:baseline;gap:7px;min-width:0;}
+.sr-note .sr-ico{align-self:center;}
+.sr-note .sr-name,.sr-note .sr-when{line-height:1.2;}
+.sr-note .sr-rel{align-self:baseline;}
+
+@media (max-width:640px){
+  .sr-group .g-name,.g-row.g-group .g-name{line-height:1.2;}
+  .sr-note-in{gap:5px;}
+  /* 窄屏并行标签列 172px：收紧内边距，保留游戏名 + 项数，收起代号避免溢出 */
+  .g-row.g-group .g-label{padding:0 6px 0 8px;}
+  .g-row.g-group .g-name{font-size:13px;column-gap:6px;}
+  .g-row.g-group .g-name .gcode{display:none;}
+  .g-row.g-group .g-name em{font-size:11px;}
 }

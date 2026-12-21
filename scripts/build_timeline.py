@@ -67,7 +67,14 @@ PROVIDER_LABELS = {
     "akedata": "AKEData",
 }
 
-URL_RE = re.compile(r"https?://\S+")
+# 网址由 url 字段单独承载，详情页不再展示链接。这里把备注里的网址连同紧邻的
+# 「来源标签」一起剔除，否则删掉网址后会留下「公告：」「卡池横幅来源：」这类断尾。
+# 不能用 \S+ 一路吞到下一个空格——那会把网址后「；活动于……」的中文描述一起吞掉。
+URL_RE = re.compile(r"https?://[^\s；;，,。]+")
+NOTE_SOURCE_LABEL = (
+    r"(?:官方签到公告|官方活动说明|官方更新说明|官方公告|官方说明|"
+    r"卡池横幅来源|活动说明|公告|来源|说明|链接)"
+)
 
 
 def load_json(path: Path):
@@ -75,10 +82,24 @@ def load_json(path: Path):
 
 
 def clean_note(raw: str) -> str:
-    """备注里的网址由 url 字段单独承载，这里剔除，避免详情里出现裸链接。"""
-    text = URL_RE.sub("", str(raw or ""))
-    text = re.sub(r"\s+", " ", text).strip(" ；;、,，")
-    return text
+    """保留完整描述文字，剔除网址以及删掉网址后残留的孤立来源标签。
+
+    多行简介（明日方舟词条页「活动简介」）保留换行分段，仅在行内合并空白。
+    """
+    text = str(raw or "").replace("\r\n", "\n").replace("\r", "\n")
+    # 「标签：网址」整段剔除，避免只剩「公告：」「卡池横幅来源：」这类断尾。
+    text = re.sub(rf"{NOTE_SOURCE_LABEL}\s*[：:]\s*{URL_RE.pattern}", "", text)
+    # 其余裸网址剔除；URL_RE 遇空格/中文标点即止，不会吞掉网址后紧跟的描述。
+    text = URL_RE.sub("", text)
+    lines = []
+    for raw_line in text.split("\n"):
+        line = re.sub(r"[ \t\u00a0\u3000]+", " ", raw_line).strip()
+        # 网址已删但标签仍残留时，去掉孤立标签及其前导分隔符。
+        line = re.sub(rf"^[；;，,、]?\s*{NOTE_SOURCE_LABEL}\s*[：:]\s*$", "", line)
+        line = line.strip(" ；;、,，")
+        if line and (not lines or lines[-1] != line):
+            lines.append(line)
+    return "\n".join(lines)
 
 
 def clean_url(raw: str) -> str:

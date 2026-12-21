@@ -68,7 +68,8 @@
     },
     "ef-cal": {
       "endpoint": "https://ef-cal.mogujun.icu/api/v1/events",
-      "timeout": 40
+      "timeout": 40,
+      "missing_end_rolling_days": 30
     },
     "akedata": {
       "page_url": "https://www.akedata.wiki/?plugin=v3_activity",

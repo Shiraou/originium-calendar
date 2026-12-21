@@ -218,8 +218,6 @@ function paintGantt(visList, G, V, t0, t1){
   var gantt = $('#gantt');
   var labelW = timelineMount.labelW;
   var vsMs = G.vsMs, veMs = G.veMs, dw = G.dw, W = G.W, todayX = G.todayX;
-  var m = tlMetrics();
-  var tw = tlMeasurer(m);
 
   var h = headHtml(G, labelW, V, true);
   if (!visList.length) {
@@ -234,7 +232,6 @@ function paintGantt(visList, G, V, t0, t1){
   var groups = DATA.games.map(function (g) { return { g: g, rows: visList.filter(function (e) { return e.game === g.id; }) }; })
     .filter(function (x) { return x.rows.length; });
 
-  var ICO_NEED_EXTRA = 4;
   for (var gi = 0; gi < groups.length; gi++) {
     var g = groups[gi].g, rows = groups[gi].rows;
     var ordered = [];
@@ -243,7 +240,7 @@ function paintGantt(visList, G, V, t0, t1){
       var kids = childMap.get(e.id);
       if (kids) kids.slice().sort(byStart).forEach(function (k) { ordered.push(k); });
     });
-    h += '<div class="g-row g-group">' +
+    h += '<div class="g-row g-group game-' + esc(g.id) + '">' +
       '<div class="g-label">' + groupName(g, rows) + '</div>' +
       '<div class="g-track" style="width:' + W + 'px"></div></div>';
 
@@ -266,45 +263,31 @@ function paintGantt(visList, G, V, t0, t1){
       }
       var realW = Math.max(10, width);
       var tail = e.e ? (fmtMDHM(e.e) + ' 截止') : (e.status === 'permanent' ? (fmtMDHM(e.s) + ' 起') : '长期开放');
-      /* 并行条内：更新标志 → 类型图标 → 活动名 → 截止时间；不再写文字类型标签与状态胶囊 */
-      var isUpd = cat === '更新';
-      var updW = isUpd ? tw('↳ 更新', 500, m.bUpdFs, 'sans') + m.bUpdPadX * 2 + 2 : 0;
-      var updBadge = isUpd ? '<span class="b-upd">↳ 更新</span>' : '';
-      var nameW = tw(e.title, 600, m.bNameFs, 'sans');
-      var whenW = tw(tail, 500, m.bWhenFs, 'tech');
-      var icoHtml = '<span class="b-ico">' + catIcon(cat) + '</span>';
-      var nameHtml = '<span class="b-name">' + esc(e.title) + '</span>';
-      var whenHtml = '<span class="b-when">' + esc(tail) + '</span>';
-      var needFull = m.bPadL + updW + (isUpd ? m.bGap : 0) + m.barIco + m.bGap + nameW + m.bGap + whenW + m.bPadR + 2;
-      var needName = m.bPadL + updW + (isUpd ? m.bGap : 0) + m.barIco + m.bGap + nameW + m.bPadR + 2;
-      var needIco = m.bPadL + m.barIco + ICO_NEED_EXTRA;
-      var badgeIcoNeed = m.bPadL + updW + (isUpd ? m.bGap : 0) + m.barIco + ICO_NEED_EXTRA;
-      var inner = '';
-      if (realW + 0.5 >= needFull) {
-        inner = updBadge + icoHtml + nameHtml + whenHtml;
-      } else if (realW + 0.5 >= (isUpd ? badgeIcoNeed + 26 : needName)) {
-        inner = updBadge + icoHtml + nameHtml; // 名称过宽时由 .b-name 省略号收缩，不挤掉更新标志
-      } else if (isUpd && realW + 0.5 >= badgeIcoNeed) {
-        inner = updBadge + icoHtml;
-      } else if (realW + 0.5 >= needIco) {
-        inner = icoHtml;
-      }
-      var narrow = realW < 44;
+      /* 并行条与串行条共用 ItemSlot 结构（sr-bar/sr-bg/sr-in），仅额外保留条内截止时间 */
       var progW = null;
       if (e.status === 'ongoing' && e.e) {
         progW = Math.max(0, Math.min(realW, todayX - left));
       } else if (e.status === 'ended') {
         progW = realW; // 已结束按 100% 铺满底缘信号黄进度
       }
+      var rel = e.status === 'ended' ? '已结束' : relLabel(e);
+      var mini = e.status === 'ended' ? '已结束' : relMini(e);
       var urgent = isUrgent(e);
+      var cls = 'sr-bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind +
+        (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '');
       h += '<div class="g-row g-item cat-' + key + ' st-' + e.status + (isSub ? ' g-sub' : '') + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '">' +
         '<div class="g-label">' +
           '<div class="r-head"><span class="r-ico">' + catIcon(cat) + '</span><span class="r-title"><span class="r-txt" title="' + esc(e.title) + '">' + (isSub ? '<span class="r-branch">↳</span>' : '') + esc(e.title) + '</span></span></div>' +
         '</div>' +
         '<div class="g-track" style="width:' + W + 'px">' +
-          '<div class="bar cat-' + key + ' state-' + e.status + ' kind-' + e.kind + (clipped ? ' clip-left' : '') + (urgent ? ' urgent' : '') + (narrow ? ' bar-sm' : '') + '" data-i="' + e.idx + '"' +
-               ' style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
-            (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + inner +
+          '<div class="' + cls + '" data-i="' + e.idx + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
+            '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
+            '<div class="sr-in">' +
+              '<span class="sr-ico">' + catIcon(cat) + '</span>' +
+              '<span class="sr-name">' + esc(e.title) + '</span>' +
+              '<span class="sr-when">' + esc(tail) + '</span>' +
+              '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
+            '</div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -312,6 +295,7 @@ function paintGantt(visList, G, V, t0, t1){
   }
 
   gantt.innerHTML = h + '<div class="today-line g-today" style="left:' + (labelW + todayX).toFixed(1) + 'px"></div>';
+  layoutSerialBars(gantt, V.px0, V.px1);
 }
 
 /* ── 串行视图 ───────────────────────────────────────────────── */
@@ -351,12 +335,12 @@ function paintSerial(visList, G, V, t0, t1){
       var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
       return '<div class="' + cls + ' sr-point" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
         '<i class="sr-dot"></i>' +
-        '<div class="sr-note">' +
+        '<div class="sr-note"><span class="sr-note-in">' +
           '<span class="sr-ico">' + catIcon(cat) + '</span>' +
           '<span class="sr-name">' + esc(e.title) + '</span>' +
           '<span class="sr-when">' + esc(when) + '</span>' +
           '<span class="sr-rel"><span class="sr-full">' + esc(relFull) + '</span><span class="sr-mini">' + esc(relMiniTxt) + '</span></span>' +
-        '</div>' +
+        '</span></div>' +
       '</div>';
     }
     var realW = Math.max(10, width);
@@ -414,7 +398,7 @@ function paintSerial(visList, G, V, t0, t1){
     var g = DATA.games[gi];
     var rows = visList.filter(function (e) { return e.game === g.id; });
     if (!rows.length) continue;
-    h += '<div class="g-row sr-group">' + tlRailBandHtml(gameCode(g.id)) +
+    h += '<div class="g-row sr-group game-' + esc(g.id) + '">' + tlRailBandHtml(gameCode(g.id)) +
       '<div class="sr-group-in">' + groupName(g, rows) + '</div>' +
       '<div class="sr-group-track" aria-hidden="true"></div></div>';
     railPrev = null; // 分组行截断竖轨合并
@@ -467,7 +451,9 @@ function layoutSerialBars(gantt, px0, px1){
   var TIERS = ['sr-c1', 'sr-c2', 'sr-c3', 'sr-c4', 'sr-c5'];
   var NEXT = { '': 'sr-c1', 'sr-c1': 'sr-c2', 'sr-c2': 'sr-c3', 'sr-c3': 'sr-c4', 'sr-c4': 'sr-c5' };
 
-  $$('.sr-lane', gantt).forEach(function (row) {
+  /* 并行条复用本函数做分档：并入 g-item 行，点/签名逻辑对它们自然为空 */
+  var rows = $$('.sr-lane', gantt).concat($$('.g-row.g-item:not(.sr-lane)', gantt));
+  rows.forEach(function (row) {
     var bars = $$('.sr-bar:not(.sr-point)', row).map(function (b) {
       return { b: b, l: parseFloat(b.style.left) || 0, w: parseFloat(b.style.width) || 0 };
     });
@@ -538,13 +524,15 @@ function layoutSerialBars(gantt, px0, px1){
       }
       var rel = e.status === 'ended' ? '已结束' : relLabel(e);
       var mini = e.status === 'ended' ? '已结束' : relMini(e);
+      var whenEl = b.querySelector('.sr-when');
+      var whenW = whenEl ? tw(whenEl.textContent, 500, m.bWhenFs, 'tech') + m.gap : 0;
       var tFull = tw(e.title, 600, m.nameFs, 'sans');
       var relW = tw(rel, 600, m.relFs, 'tech') + m.relPadX * 2 + 2;
       var miniW = tw(mini, 600, m.relFs, 'tech') + m.relPadX * 2 + 2;
       var mini3W = tw(mini, 600, m.c3RelFs, 'tech') + m.c3RelPadX * 2 + 2;
       var nameNeed = Math.min(tFull, m.nameMin);
-      var fullNeed = m.padL + m.ico + m.gap + tFull + m.gap + relW + m.padR + 2;
-      var c1Need = m.padL + m.ico + m.gap + nameNeed + m.gap + relW + m.padR + 2;
+      var fullNeed = m.padL + m.ico + m.gap + tFull + whenW + m.gap + relW + m.padR + 2;
+      var c1Need = m.padL + m.ico + m.gap + nameNeed + whenW + m.gap + relW + m.padR + 2;
       var c2Need = m.c2PadL + m.ico + m.c2Gap + nameNeed + m.c2Gap + miniW + m.c2PadR + 2;
       var c3Need = m.c3Pad * 2 + m.ico + m.c3Gap + mini3W + 2;
       var c4Need = m.ico + 8;
@@ -559,7 +547,7 @@ function layoutSerialBars(gantt, px0, px1){
 
   /* 兜底：真实渲染后仍有文字超出条框，就降一档（先批量读，再批量写） */
   var fixes = [];
-  $$('.sr-lane .sr-bar:not(.sr-point) .sr-in', gantt).forEach(function (inEl) {
+  $$('.sr-bar:not(.sr-point) .sr-in', gantt).forEach(function (inEl) {
     if (!inEl.clientWidth) return;
     if (inEl.scrollWidth > inEl.clientWidth + 0.5) fixes.push(inEl.parentNode);
   });

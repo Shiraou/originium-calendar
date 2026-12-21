@@ -210,8 +210,8 @@ class ArknightsHypergryphProvider(CalendarProvider):
         text = re.split(r"[。；;，,]", text.strip())[0]
         parts = _RANGE_SEP.split(text)
         if len(parts) == 2:
-            a = cls._one_point(parts[0], pub.year)
-            b = cls._one_point(parts[1], pub.year)
+            a = cls._one_point(parts[0], pub.year, is_end=False)
+            b = cls._one_point(parts[1], pub.year, is_end=True)
             if not a or not b:
                 return None
             # 12 月发的 1 月活动：起始月明显早于发布月 → 其实是次年
@@ -223,18 +223,22 @@ class ArknightsHypergryphProvider(CalendarProvider):
                 except ValueError:
                     return None
             return a, b
-        a = cls._one_point(text, pub.year)
+        a = cls._one_point(text, pub.year, is_end=False)
         return (a, None) if a else None
 
     @staticmethod
-    def _one_point(text: str, year: int) -> dt.datetime | None:
+    def _one_point(text: str, year: int, is_end: bool = False) -> dt.datetime | None:
+        """解析单个日期/时间点。只有日期没有时分时：开始取 06:00，结束取 04:00。"""
         m = _POINT.match(text.strip())
         if not m:
             return None
         y = int(m.group(1)) if m.group(1) else year
+        if m.group(4) is not None:
+            hh, mi = int(m.group(4)), int(m.group(5))
+        else:
+            hh, mi = (4, 0) if is_end else (6, 0)
         try:
-            return dt.datetime(y, int(m.group(2)), int(m.group(3)),
-                               int(m.group(4) or 0), int(m.group(5) or 0))
+            return dt.datetime(y, int(m.group(2)), int(m.group(3)), hh, mi)
         except ValueError:
             return None
 

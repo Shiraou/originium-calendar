@@ -113,11 +113,11 @@ function bootIntro(){
   requestAnimationFrame(tick);
 }
 
-/* ── 等高线底纹：左下角为中心的不规则闭合曲线 ─────────────
-   viewBox 为 0 0 1440 900，以 xMinYMax 对齐，y=900 即容器左下角；
-   圆心略微越出左下边界，让曲线从左下往右上铺开。 */
+/* ── 等高线底纹：右下角为中心的不规则闭合曲线 ─────────────
+   viewBox 为 0 0 1440 900，以 xMaxYMax 对齐，y=900 即容器右下角；
+   圆心略微越出右下边界，让曲线从右下往左上铺开。 */
 function contourPath(ring, idx){
-  var cx = -24 + Math.sin(idx * 1.7) * 16;
+  var cx = 1464 + Math.sin(idx * 1.7) * 16;
   var cy = 914 + Math.cos(idx * 1.3) * 14;
   var r = ring[0], rx = ring[1], ry = ring[2];
   var p1 = ring[3], p2 = ring[4], p3 = ring[5];
@@ -160,12 +160,12 @@ function initDecorContours(){
   ];
   var paths = '';
   for (var i = 0; i < rings.length; i++){
-    /* 越往外越透明：内圈 1.00 → 外圈 0.43，再叠 CSS 的左下→右上遮罩 */
+    /* 越往外越透明：内圈 1.00 → 外圈 0.43，再叠 CSS 的右下→左上遮罩 */
     var op = (1 - i * 0.052).toFixed(2);
     paths += '<path opacity="' + op + '" d="' + contourPath(rings[i], i) + '"/>';
   }
   decor.insertAdjacentHTML('beforeend',
-    '<svg class="page-contour" viewBox="0 0 1440 900" preserveAspectRatio="xMinYMax meet" aria-hidden="true" focusable="false">' +
+    '<svg class="page-contour" viewBox="0 0 1440 900" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">' +
       paths +
     '</svg>');
 }

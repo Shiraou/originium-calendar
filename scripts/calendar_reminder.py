@@ -227,7 +227,9 @@ def collect(cfg: dict, only_game: str | None = None,
             continue
         archived = [] if full else _cache_events(game_id)
         archived_ids = {str(e.get("eventId")) for e in archived if e.get("eventId")}
-        sync = {"cutoff": cutoff, "archived_ids": archived_ids} if (cutoff and archived_ids) else None
+        # full=True 时也给数据源明确的「全量重建」信号：
+        # 部分数据源会借此补齐历史条目的词条页简介等一次性资料。
+        sync = {"cutoff": cutoff, "archived_ids": archived_ids, "full": bool(full)}
         result = fetch_game(cfg, game_id, game_cfg, sync)
         fresh = result.events
         fresh_n = len(fresh)
@@ -261,7 +263,9 @@ def collect(cfg: dict, only_game: str | None = None,
                                       (result.events[0]["provider"] if result.events else "-")}
         if result.degraded:
             degraded.append(f"{name}：{result.degraded}")
-        if persist_cache:
+        # 只有真正写入归档的结果才落盘；备份源补位（persist=False）时 result.events
+        # 是全量重建下的空列表，绝不能拿它覆盖归档快照。
+        if persist_cache and persist:
             save_cache(game_id, result, cfg)
     if not all_events:
         raise RuntimeError("没有启用任何游戏日历，或全部数据源返回空")

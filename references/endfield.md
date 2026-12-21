@@ -66,15 +66,14 @@ CDN 缓存延迟（`s-maxage=60`），自己算更稳。分类过滤也在本地
 
 它只是让常驻活动条在版本分割线处收束。排期只用 `end`。
 
-### 三类事件（必须分开处理）
+### 四类事件（必须分开处理）
 
-实测 84 条的构成：
-
-| 形态                           | 条数 | 处理                                |
-| ---------------------------- | -- | --------------------------------- |
-| `end` 有值                     | 70 | 普通区间事件，正常排 start + end 观测点        |
-| `end` 为空 + `permanent=true`  | 10 | 真常驻，永远保留，只发「开始」                   |
-| `end` 为空 + `permanent=false` | 4  | **点事件**（`milestone=true` 的「内容更新」） |
+| 形态                                                     | 处理                                                                                                                                 |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `end` 有值                                              | 普通区间事件，正常排 start + end 观测点                                                                                                         |
+| `end` 为空 + `permanent=true`                           | 真常驻，永远保留，只发「开始」                                                                                                                   |
+| `end` 为空 + `permanent=false` + `milestone=true`（内容更新） | **点事件**：`end = start`，`observe=["start"]`，当天即终点，过了增量窗口即冻结进历史                                                                        |
+| `end` 为空 + `permanent=false` + 非点事件                   | **只有开始时间**：看 `endLabel` / `description` / `sourceNote` 判断。文案写明「常驻开放 / 长期开放 / 无限时」等 → 标为常驻（`permanent=true`，无结束时间）；否则（如「恣游申领」：结束为「锻砧、行囊与蜜糖」之后第 2 个特许寻访结束时）按正常活动处理，保留原 category，结束时间暂定为 **本次数据更新时刻 + 30 天**，每次抓取重新计算并顺延 |
 
 第三类是之前踩过的坑：旧代码写 `permanent=bool(raw.permanent) or end is None`，
 把点事件强行当常驻 → 永不进入过期过滤 → 永远堆在日历里（例如 `「密境行者」活动内容更新`
@@ -86,6 +85,13 @@ observe = ["start"]  # 只要开始观测点，避免同日再发一条「结束
 ```
 
 这样它到点就结束（`end = start`），过了增量窗口即冻结进历史不再重扫，且当天仍会正常提醒。
+
+第四类常见例子：
+
+- `「密境行者」新空间组「画外遗光」`（`permanent=true` 或文案「常驻开放」）→ 常驻，`end=""`。
+- `「恣游申领」`（arsenal，`endLabel` 是相对描述）→ 正常申领活动，`end = 抓取时刻 + missing_end_rolling_days`（默认 30 天）；`stats.rollingEnd` 计数。
+- 每次 `fetch` / `run` 都会重算这条 `end`，因此只要持续更新，它就始终处于活跃窗口（结束日 = 更新日 + 30 天）。
+- 相对结束时间的临时占位说明**不写进 `note`**（详细介绍仍取 `description`，见下节）。
 
 `overlayFor` 存的是父活动 id，脚本会翻成标题写进 `note`
 （如「缘缘庄客栈」内容更新 → `note: 「缘缘庄客栈」 的内容更新`）。
@@ -100,6 +106,17 @@ observe = ["start"]  # 只要开始观测点，避免同日再发一条「结束
 2 条「新版本预热签到活动」标了 `startUnknown=true`，`startLabel` 是
 「待官方公布（海报标注为 ??）」。时间仍是可用值，但**可能被上游修订**；脚本把
 `startLabel` 写进 `note`，并把条数计入 `stats.startUnknown`。
+
+### 详细介绍（`note`）
+
+`note` 是详情弹窗里的「详细介绍」，按以下顺序拼接（非空项用 `；` 连接）：
+
+1. 内容更新节点的父活动归属：`{overlayFor 对应标题} 的内容更新`（保留给层级识别用）；
+2. `startUnknown` 的 `startLabel`（如「开始时间待官方公布」）；
+3. **上游 `description`**（活动/卡池说明，如「恣游申领」→「六星概率提升为甜美交易（长柄武器）。其余可出现的六星为扶摇、骁勇、J.E.T.、爆破单元、楔子、昔日精品。」）；
+   只有 `description` 为空时才退回 `sourceNote`（来源说明+网址，网址会在页面构建时被清洗掉）。
+
+相对结束时间的临时规则（`missing_end_rolling_days`）只影响 `end`，**不写进 `note`**。
 
 ### 实测记录
 
@@ -248,6 +265,7 @@ if (hasOwn(value,'id') && hasOwn(value,'text') && !value.text)
 | 区间事件      | false       | 不设（全部）      | 开始前 1 天 / 开始当天 / 结束前 2 天 / 结束前 1 天 / 结束当天 |
 | 真常驻       | true        | 不设          | 只有开始前 1 天 / 开始当天（无 end，end 侧自动跳过）         |
 | 点事件（内容更新） | false       | `["start"]` | 只有开始前 1 天 / 开始当天                          |
+| 只有开始 + 相对结束描述 | false     | 不设（全部）      | 同区间事件；`end` 每次更新为抓取时刻 + 30 天，因此结束观测点会随更新顺延 |
 
 - **归档 vs 活跃窗口**：全部记录都进归档（只增不删，页面展示用），但 `active_window()`
   的提醒只看未结束或 `endDate ≥ 今天 − late_window_days(3)` 的条目。点事件因为
@@ -260,10 +278,11 @@ if (hasOwn(value,'id') && hasOwn(value,'text') && !value.text)
 
 `config.json → providers.ef-cal`：
 
-| 键          | 默认                                         | 说明             |
-| ---------- | ------------------------------------------ | -------------- |
-| `endpoint` | `https://ef-cal.mogujun.icu/api/v1/events` | 接口地址           |
-| `timeout`  | `40`                                       | 秒；冷启动 25s，别给太小 |
+| 键                           | 默认                                         | 说明                                |
+| --------------------------- | ------------------------------------------ | --------------------------------- |
+| `endpoint`                  | `https://ef-cal.mogujun.icu/api/v1/events` | 接口地址                              |
+| `timeout`                   | `40`                                       | 秒；冷启动 25s，别给太小                   |
+| `missing_end_rolling_days`  | `30`                                       | 只有开始时间且结束为相对描述的活动，临时结束时间 = 抓取时刻 + 该天数 |
 
 `config.json → providers.akedata`：
 
@@ -292,7 +311,7 @@ if (hasOwn(value,'id') && hasOwn(value,'text') && !value.text)
 # 1. 数据源是否注册
 python scripts/calendar_reminder.py providers
 
-# 2. 主源能否抓到（看 stats: ok / bad_time / permanent / point / startUnknown）
+# 2. 主源能否抓到（看 stats: ok / bad_time / permanent / permanentByLabel / rollingEnd / point / startUnknown）
 python scripts/calendar_reminder.py fetch --game endfield
 
 # 3. 具体条目的时间对不对

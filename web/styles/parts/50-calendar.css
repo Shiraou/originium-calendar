@@ -1,9 +1,9 @@
 /* ═══════════════════════════════════════════════════════════════
    Calendar 月历 · Endfield UI 规范
    追加在 app.css 之后：同选择器后者覆盖，不动主样式文件。
+   本次仅两处偏离官方：今天改洋红色内边框（注册色）；选中保持亮黄 var(--action) + 墨字。
    ═══════════════════════════════════════════════════════════════ */
 
-/* 容器：保持墨带标题 + 细描边语言，直角 */
 .cal-dock{
   width:100%;
   background:var(--surface-raised);
@@ -11,30 +11,27 @@
   border-radius:var(--r-none);
 }
 
-/* ── 头部：一行月份标题（居中、加粗、text-sm）+ 一对 32px 翻月钮 ── */
+/* ── 头部：月份标题（text-sm 加粗居中）+ 一对 32px 方形翻月钮在标题两侧 ── */
 .cal-head{
-  display:flex;align-items:center;justify-content:center;position:relative;
-  height:44px;padding:0 8px;
+  display:grid;grid-template-columns:32px minmax(0,1fr) 32px;align-items:center;
+  height:44px;padding:0 6px;
   background:var(--band);color:var(--band-ink);
   border-radius:var(--r-none);
 }
 .cal-title{
   margin:0;font-family:var(--font-tech);font-size:14px;font-weight:700;
-  letter-spacing:.06em;line-height:1;text-align:center;
+  letter-spacing:.06em;line-height:1;text-align:center;color:var(--band-ink);
   font-variant-numeric:tabular-nums;
 }
 .cal-nav{
-  position:absolute;right:6px;top:50%;transform:translateY(-50%);
-  display:flex;gap:2px;
-}
-.cal-nav button{
   width:32px;height:32px;padding:0;border:0;border-radius:var(--r-none);
   background:transparent;color:var(--band-ink);
   font-family:var(--font-tech);font-size:18px;font-weight:500;line-height:1;
   display:grid;place-items:center;cursor:pointer;
   transition:background var(--d-fast) var(--ease-standard);
 }
-@media (hover:hover){ .cal-nav button:hover{background:color-mix(in srgb,var(--band-ink) 16%,transparent);} }
+@media (hover:hover){ .cal-nav:hover{background:color-mix(in srgb,var(--band-ink) 16%,transparent);} }
+.cal-nav:focus-visible{outline:2px solid var(--band-ink);outline-offset:-2px;}
 
 /* ── 星期行：单字、text-xs、ink-tertiary ── */
 .cal-week{
@@ -63,44 +60,81 @@
 }
 /* 周末在本规范里不做区分，统一默认墨色 */
 .cal-day.is-wk{color:var(--ink);}
-/* 非本月：ink-tertiary，仍可点击（点击会翻月，由 app.js 的委托处理） */
+/* 非本月：ink-tertiary，仍可点击（点击会翻月，由 app.js 的事件委托处理） */
 .cal-day.is-out{color:var(--ink-tertiary);}
+/* 不可选：ink-disabled + 删除线（本页暂无禁选日期，保留规范样式） */
+.cal-day.is-disabled{color:var(--ink-disabled);text-decoration:line-through;cursor:default;}
 
-/* 今天：数字下方 12×2px 亮黄短线（不再用红色小三角） */
-.cal-day.is-today::after{
-  content:"";position:absolute;left:50%;bottom:8px;top:auto;right:auto;transform:translateX(-50%);
-  width:12px;height:2px;background:var(--accent-ink);
-}
-/* 今天与选中同一天：短线用 on-action 压在黄底上 */
-.cal-day.is-today.is-sel::after{background:var(--on-action);}
+/* 今天：注册色洋红 2px 内描边框——不只靠颜色表示；同时取消 app.css 旧右上小三角 */
+.cal-day.is-today::after{content:none;display:none;}
+.cal-day.is-today{box-shadow:inset 0 0 0 2px var(--reg-magenta);}
 
 /* 选中：保持亮黄底 + 墨字（用户明确要求），加粗；移除主样式的内描边 */
 .cal-day.is-sel{
   background:var(--action);color:var(--on-action);font-weight:700;
   box-shadow:none;
 }
+/* 今天与选中同一天：亮黄底 + 洋红边框同时保留（两个记号各管各的） */
+.cal-day.is-today.is-sel{box-shadow:inset 0 0 0 2px var(--reg-magenta);}
 
 /* 悬停：ink 5% */
 @media (hover:hover){
-  .cal-day:not(.is-sel):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);}
+  .cal-day:not(.is-sel):not(.is-disabled):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);}
   .cal-day.is-sel:hover{background:var(--action);color:var(--on-action);}
   .cal-day.is-out:hover{color:var(--ink-tertiary);}
 }
 
-/* 焦点环：画在格子内部；选中格用 on-action 压在黄底上 */
+/* 焦点环：2px 画在格子内部；选中格用 on-action 压在黄底上 */
 .cal-day:focus-visible{outline:0;box-shadow:inset 0 0 0 2px var(--action);}
 .cal-day.is-sel:focus-visible{box-shadow:inset 0 0 0 2px var(--on-action);}
 
-/* 页脚：保持原有「选中日期 + 今天」行 */
-.cal-foot{
-  display:flex;align-items:center;justify-content:space-between;gap:8px;height:32px;
-  padding:0 8px 0 12px;border-top:1px solid var(--line);background:var(--surface-sunken);
+/* ── 翻月动效：新的一个月从翻的那一侧来（8px + 淡入，--duration-base） ──
+   只动网格，标题与星期行不动；格子不重挂，焦点不受影响。 */
+@keyframes cal-flip-next{
+  from{opacity:0;transform:translateX(8px);}
+  to{opacity:1;transform:translateX(0);}
 }
+@keyframes cal-flip-prev{
+  from{opacity:0;transform:translateX(-8px);}
+  to{opacity:1;transform:translateX(0);}
+}
+.cal-grid.cal-anim-next{animation:cal-flip-next var(--d-base,300ms) var(--ease-exit) both;}
+.cal-grid.cal-anim-prev{animation:cal-flip-prev var(--d-base,300ms) var(--ease-exit) both;}
 
-/* ── 高对比 / 打印：用系统 Highlight 色，保留今天的短线 ───────── */
+/* 页脚：左侧日期读数与「视野 MM.DD → MM.DD」(.sec-meta) 同款等宽小字；
+   右侧「今天」按钮与「回到今天」同款 .btn.btn--sm */
+.cal-foot{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:44px;padding:6px 8px 6px 12px;border-top:1px solid var(--line);background:var(--surface-sunken);
+}
+.cal-foot .cal-sel-txt{
+  font-family:var(--font-tech);font-size:12px;font-weight:500;line-height:1.4;color:var(--ink-secondary);
+  letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+/* 覆盖 app.css 的 .cal-foot button 旧透明按钮，改走 .btn.btn--sm 令牌 */
+.cal-foot .btn.btn--sm{
+  flex:none;height:32px;min-width:64px;padding:0 16px;border-radius:var(--r-sm);
+  background:var(--button);color:var(--on-button);font-size:12px;font-weight:500;line-height:1;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;
+  transition:background var(--d-fast) var(--ease-standard),color var(--d-fast) var(--ease-standard);
+}
+@media (hover:hover){ .cal-foot .btn.btn--sm:hover:not(:disabled){background:var(--button-hover);color:#fff;} }
+.cal-foot .btn.btn--sm:active:not(:disabled){background:var(--button-pressed);}
+.cal-foot .btn.btn--sm:focus-visible{outline:2px solid var(--focus);outline-offset:2px;}
+
+/* ── 高对比 / 打印：选中用系统 Highlight，今天洋红框用系统色，焦点环 HighlightText ── */
 @media (forced-colors:active){
   .cal-day.is-sel{forced-color-adjust:none;background:Highlight;color:HighlightText;}
-  .cal-day.is-today::after{forced-color-adjust:none;background:Highlight;}
-  .cal-day.is-today.is-sel::after{background:HighlightText;}
-  .cal-day:focus-visible{outline:2px solid Highlight;outline-offset:-2px;box-shadow:none;}
+  .cal-day.is-today{forced-color-adjust:none;box-shadow:inset 0 0 0 2px CanvasText;}
+  .cal-day.is-today.is-sel{box-shadow:inset 0 0 0 2px HighlightText;}
+  .cal-day:focus-visible,
+  .cal-day.is-sel:focus-visible{
+    outline:2px solid HighlightText;outline-offset:-4px;box-shadow:none;
+  }
+}
+
+/* 减少动态效果：翻月动效关闭 */
+@media (prefers-reduced-motion:reduce){
+  .cal-grid.cal-anim-next,
+  .cal-grid.cal-anim-prev{animation:none;}
 }

@@ -378,8 +378,9 @@ function renderHero() {
   $('#pageTitle').innerHTML = `<span class="h1-name"><span class="br">[</span>ORIGINIUM CALENDAR<span class="br">]</span></span><span class="h1-tag">活动日历</span>`;
   $('#heroRev').textContent = `REV ${gameYear(NOW)}.${pad(gameMonth(NOW) + 1)}`;
   $('#subtitle').innerHTML =
-    `<span class="today-chip">今天 <b>${fmtMD(NOW)}</b> ${WEEK[gameDayOfWeek(NOW)]}</span>` +
-    `<span>${esc(names)}</span><span>·</span><span>共 <span class="num">${TOTAL}</span> 项排期</span>`;
+    `<span class="today-chip"><span class="tc-txt"><span>今天</span><b class="num">${fmtMD(NOW)}</b><span>${WEEK[gameDayOfWeek(NOW)]}</span></span></span>` +
+    `<span class="sub-games">${esc(names)}</span>` +
+    `<span class="sub-meta"><span class="sub-sep" aria-hidden="true">·</span>共 <span class="num">${TOTAL}</span> 项排期</span>`;
   const f = freshness();
   const el = $('#fresh');
   el.className = 'fresh' + (f.stale ? ' stale' : '');
@@ -1026,11 +1027,13 @@ function listItemHtml(e) {
   const p = e.status === 'ongoing' ? progressOf(e) : null;
   const key = catKey(catOf(e));
   const urgent = isUrgent(e);
+  /* 列表元信息只放短备注；长简介（活动详情里的「详细介绍」）只在详情弹窗完整展示 */
+  const shortNote = e.note && e.note.length <= 40 && !e.note.includes('\n') ? e.note : '';
   return `<div class="l-item cat-${key} st-${e.status}${urgent ? ' is-urgent' : ''}" data-i="${e.idx}" tabindex="0" role="button">
     <span class="l-tile">${catIcon(catOf(e))}</span>
     <div class="l-main">
       <div class="l-title">${esc(e.title)}</div>
-      <div class="l-meta"><span class="l-game"><i class="gmark game-${esc(e.game)}"></i><span class="gcode">${esc(gameCode(e.game))}</span>${esc(e.gameName)}</span><span>·</span><span class="l-cat">${catIcon(catOf(e))}${esc(catOf(e))}</span>${e.note ? `<span>·</span><span>${esc(e.note)}</span>` : ''}</div>
+      <div class="l-meta"><span class="l-game"><i class="gmark game-${esc(e.game)}"></i><span class="gcode">${esc(gameCode(e.game))}</span>${esc(e.gameName)}</span><span>·</span><span class="l-cat">${catIcon(catOf(e))}${esc(catOf(e))}</span>${shortNote ? `<span>·</span><span>${esc(shortNote)}</span>` : ''}</div>
     </div>
     <div class="l-side">
       <span class="l-rel">${esc(relLabel(e))}</span>
@@ -1084,9 +1087,6 @@ function openDetail(i) {
 
   const banner = (e.url && isImageUrl(e.url))
     ? `<img class="dv-banner" src="${esc(e.url)}" alt="" loading="lazy" onerror="this.remove()">` : '';
-  const link = (e.url && !isImageUrl(e.url))
-    ? `<a class="btn" href="${esc(e.url)}" target="_blank" rel="noopener noreferrer">查看原文
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>` : '';
 
   const countHint = { ongoing:'距离结束', upcoming:'距离开始', ended:'这项活动已经结束', permanent:'没有固定截止时间' }[e.status] || '';
   const urgent = isUrgent(e);
@@ -1106,14 +1106,7 @@ function openDetail(i) {
     </div>
     ${p !== null ? `<div class="dv-prog"><i style="width:${(p * 100).toFixed(1)}%"></i></div>` : ''}
     <div class="dv-rows">${rows.join('')}</div>
-    ${e.note ? `<div class="dv-note">${esc(e.note)}</div>` : ''}
-    <div class="dv-actions">
-      <button class="btn btn--light" type="button" data-copy="${e.idx}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true"><path d="M9 9h11v11H9z"/><path d="M5 15V5h10"/></svg>
-        <span class="div" aria-hidden="true"></span><span>复制时间</span>
-      </button>
-      ${link}
-    </div>`;
+    ${e.note ? `<div class="dv-note">${esc(e.note)}</div>` : ''}`;
   $('#drawer').classList.remove('is-leaving');
   $('#backdrop').classList.remove('is-leaving');
   $('#backdrop').hidden = false;
@@ -1135,23 +1128,6 @@ function closeDetail() {
     dr.classList.remove('is-leaving'); bd.classList.remove('is-leaving');
   }, reducedMotion() ? 0 : 200);
 }
-function copyText(text, btn) {
-  const done = () => { const s = btn.querySelector('span:last-child'); if (s) { s.textContent = '已复制'; setTimeout(() => { s.textContent = '复制时间'; }, 1400); } };
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
-  } else fallbackCopy(text, done);
-}
-function fallbackCopy(text, cb) {
-  const ta = document.createElement('textarea');
-  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select();
-  try {
-    if (document.execCommand('copy')) cb();
-    else window.alert('复制失败，请手动选择时间文本。');
-  } catch (err) { window.alert('复制失败，请手动选择时间文本。'); }
-  ta.remove();
-}
-
 /* ============ 右下角日历：调年月、选日期、定位时间轴 ============ */
 const CAL_WD = ['一','二','三','四','五','六','日'];
 const cal = { y: gameYear(NOW), m: gameMonth(NOW), sel: startOfDay(NOW) };
@@ -1376,14 +1352,6 @@ $('#timelineEmpty').addEventListener('click', (evt) => {
 
 $('#drawerClose').addEventListener('click', closeDetail);
 $('#backdrop').addEventListener('click', closeDetail);
-$('#drawerBody').addEventListener('click', (evt) => {
-  const btn = evt.target.closest('[data-copy]');
-  if (!btn) return;
-  const e = EVENTS[+btn.dataset.copy];
-  if (!e) return;
-  const span = e.e ? `${fmtFull(e.s)} → ${fmtFull(e.e)}` : `${fmtFull(e.s)} 起 · 长期开放`;
-  copyText(`【${e.gameName}】${e.title}　${span}`, btn);
-});
 
 document.addEventListener('keydown', (evt) => {
   if (evt.key === 'Escape' && !$('#drawer').hidden) { closeDetail(); return; }

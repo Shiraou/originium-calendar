@@ -24,11 +24,13 @@ body{position:relative;}
 }
 .brand-logo .lg-diamond{fill:currentColor;stroke:none;}
 
-/* 右上角镂空巨字：斜纹裁进文字，整体 60% 不透明，从右上角越界被裁切 */
+/* 右上角镂空巨字：斜纹裁进文字，整体 60% 不透明，从右上角越界被裁切。
+   top 与 56px 顶栏等高，让字形从顶栏下沿整排露出，不被顶栏切掉字顶；
+   本轮再向右上微移一点（top 44 / right -.16em），仍由 .page-decor 越界截断。 */
 .ghost-calendar{
-  position:absolute;top:24px;right:-.08em;
+  position:absolute;top:44px;right:-.16em;
   font-family:var(--font-display);font-weight:800;
-  font-size:clamp(7rem,17vw,17rem);line-height:1;
+  font-size:clamp(7rem,14vw,14rem);line-height:1;
   letter-spacing:-.06em;text-transform:uppercase;white-space:nowrap;
   color:transparent;opacity:.6;
   pointer-events:none;user-select:none;-webkit-user-select:none;
@@ -41,15 +43,15 @@ body{position:relative;}
 /* 首屏标题区同法垫底，避免斜纹穿过大标题与小字 */
 .page .hero-left{position:relative;background:var(--surface);box-shadow:0 0 0 14px var(--surface);}
 
-/* 等高线底纹：中心在左下角、12 圈逐圈变淡；从左下向右上遮罩淡出，
-   让右上 ORIGINIUM 镂空巨字区域不被等高线穿过。
-   高度限为首屏（与 viewBox 900 对齐），xMinYMax 下圆心正落在左下角。 */
+/* 等高线底纹：中心在右下角、12 圈逐圈变淡；从右下向左上遮罩淡出，
+   椭圆范围刻意收在上半屏之外，让右上 //ORIGINIUM 巨字区域基本为 0 线。
+   高度限为首屏（与 viewBox 900 对齐），xMaxYMax 下圆心正落在右下角。 */
 .page-contour{
   position:absolute;inset:0;width:100%;height:100vh;
   display:block;overflow:visible;pointer-events:none;
   color:color-mix(in srgb,var(--ink) 20%,transparent);
-  -webkit-mask-image:radial-gradient(ellipse at 0% 100%, #000 30%, transparent 82%);
-  mask-image:radial-gradient(ellipse at 0% 100%, #000 30%, transparent 82%);
+  -webkit-mask-image:radial-gradient(ellipse 78% 88% at 100% 100%, #000 22%, transparent 76%);
+  mask-image:radial-gradient(ellipse 78% 88% at 100% 100%, #000 22%, transparent 76%);
 }
 .page-contour path{
   fill:none;stroke:currentColor;stroke-width:1;

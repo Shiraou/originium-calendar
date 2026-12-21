@@ -104,6 +104,41 @@ function ocHandleRadarScroll(evt) {
   if (sc && sc.classList && sc.classList.contains('rd-scroll')) ocUpdateRadarThumb(sc);
 }
 
+/* 滚动穿透：滚动区已到顶且继续上滚、或已到底且继续下滚时，不调用 preventDefault，
+   把滚轮/触摸交还原生滚动，让整页继续滚动。区内部同样交给原生滚动，滑块仍由
+   scroll 事件同步；不在 document/body 上挂全局 wheel，避免影响页面其它区域。 */
+function ocBindRadarScrollThrough(sc) {
+  if (sc.__ocThroughBound) return;
+  sc.__ocThroughBound = true;
+
+  // dy > 0 表示向下滚（内容上移）；dy < 0 表示向上滚
+  const atEdge = (dy) => dy < 0
+    ? sc.scrollTop <= 0
+    : sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 1;
+
+  sc.addEventListener('wheel', (evt) => {
+    if (!sc.classList || !sc.classList.contains('rd-scroll')) return;
+    const dy = evt.deltaMode === 1 ? evt.deltaY * 16 : evt.deltaY;
+    if (!dy) return;
+    if (atEdge(dy)) return;            // 边界：放行，滚动穿透到整页
+    // 区内部：仍放行，由原生滚动处理，scroll 事件负责同步自定义滚动条
+  }, { passive: false });
+
+  let startY = null;
+  sc.addEventListener('touchstart', (evt) => {
+    startY = evt.touches.length ? evt.touches[0].clientY : null;
+  }, { passive: true });
+  sc.addEventListener('touchmove', (evt) => {
+    if (startY == null || !evt.touches.length) return;
+    const dy = startY - evt.touches[0].clientY; // 手指向上滑 dy>0，等价向下滚
+    if (!dy) return;
+    if (atEdge(dy)) return;            // 边界：放行，触摸滚动穿透到整页
+  }, { passive: false });
+  const clearTouch = () => { startY = null; };
+  sc.addEventListener('touchend', clearTouch, { passive: true });
+  sc.addEventListener('touchcancel', clearTouch, { passive: true });
+}
+
 /* 溢出检测：仅真正溢出时给 .rd-col 加 .is-scroll、给 .rd-scroll 可聚焦语义 */
 function ocSyncRadarScroll() {
   const radar = document.getElementById('radar');
@@ -115,6 +150,7 @@ function ocSyncRadarScroll() {
       sc.__ocScrollBound = true;
       sc.addEventListener('scroll', ocHandleRadarScroll, { passive: true });
     }
+    ocBindRadarScrollThrough(sc);
     const measure = () => sc.scrollHeight - sc.clientHeight > 1;
     let overflow = measure();
     col.classList.toggle('is-scroll', overflow);
