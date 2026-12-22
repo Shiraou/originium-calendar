@@ -510,8 +510,8 @@ let scrollAnim = 0;
 function timelineDomain() {
   let minS = NOW.getTime(), maxE = NOW.getTime();
   EVENTS.forEach((e) => {
-    const s = e.s.getTime();
-    const en = e.e ? e.e.getTime() : s;
+    const s = tlSnapStart(e.s).getTime();
+    const en = e.e ? tlSnapEnd(e.e, e.s).getTime() : s;
     if (s < minS) minS = s;
     if (en > maxE) maxE = en;
   });
@@ -525,11 +525,12 @@ function timelineDomain() {
 }
 
 const eventInRange = (e, t0, t1) => {
-  const s = e.s.getTime();
+  // 与时间轴绘制一致：用吸附到 12:00 / 04:00 的时刻判断可见性
+  const s = tlSnapStart(e.s).getTime();
   if (s > t1) return false;
-  // 常驻活动按开始时刻的时间节点展示：起点滑出视野即隐藏，不再横贯整段时间轴
+  // 常驻活动按开始时刻展示：起点滑出视野即隐藏，不再横贯整段时间轴
   if (!e.e) return e.kind === 'permanent' ? s >= t0 : true;
-  return e.e.getTime() >= t0;
+  return tlSnapEnd(e.e, e.s).getTime() >= t0;
 };
 
 function groupMini(rows) {

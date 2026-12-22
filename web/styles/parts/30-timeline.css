@@ -171,23 +171,24 @@
     linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
 }
 /* 常驻条：左侧对齐开始时间，按进度铺满底缘黄线，尾部渐隐表示无结束时间，胶囊不挤到最右 */
-.sr-bar.kind-permanent .sr-in{padding-right:64px;}
+.sr-bar.kind-permanent .sr-in{padding-right:36px;}
 .sr-bar.kind-permanent .sr-rel{margin-left:6px;}
 .sr-bar.kind-permanent .sr-bg{
-  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 56px),transparent 100%);
-  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 56px),transparent 100%);
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent 100%);
 }
 .sr-bar.kind-permanent.clip-left .sr-bg{
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 56px),transparent 100%);
-  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 56px),transparent 100%);
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 28px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 28px),transparent 100%);
 }
 .sr-bar.kind-permanent.clip-left .sr-in{display:inline-flex;width:max-content;max-width:100%;}
-/* 更新范围条：开始时间处按时间点语义显示 ↘ 箭头，右侧仍按结束时间成条 */
+/* 更新范围条：↘ 箭头中心对齐开始时间，条体从箭头右侧 13px 起（同时间点说明牌位置），不与箭头重叠 */
 .sr-bar.sr-update-range > .ico-point{
   position:absolute;left:0;top:50%;transform:translate(-50%,-50%);
   width:16px;height:16px;color:var(--ink);z-index:3;pointer-events:none;
 }
-.sr-bar.sr-update-range .sr-in{margin-left:16px;}
+.sr-bar.sr-update-range .sr-bg{left:13px;}
+.sr-bar.sr-update-range .sr-in{margin-left:13px;}
 .sr-bar.sr-update-range.sr-c5 .sr-in{display:none;}
 
 .sr-in{

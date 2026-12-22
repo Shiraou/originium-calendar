@@ -568,7 +568,7 @@ html.dark .sec-slider span{background:var(--n-700);}
 .sr-bar.sr-c4 .sr-in{padding:0;justify-content:center;gap:0;}
 .sr-bar.sr-c5 .sr-in{display:none;}
 
-/* 瞬时事件：时间点图标（箭头 / ∞）统一在 30-timeline.css 定义 */
+/* 瞬时事件：时间点图标（向右下箭头）统一在 30-timeline.css 定义 */
 .sr-note{
   position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);
   display:flex;align-items:center;gap:8px;height:32px;padding:0 8px 0 4px;white-space:nowrap;color:var(--ink);

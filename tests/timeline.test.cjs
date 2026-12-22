@@ -66,14 +66,12 @@ test('更新占父项下方的真实时间段，空档可复用，单筛更新�
 test('常驻按内容宽度成条并左对齐开始时间，短条按点位占位，待定结束条保留到轴末', () => {
   const events = [item('a', 2, null, { kind: 'permanent' }), item('b', 2, 2),
     item('c', 10, 11), item('d', 30, null, { kind: 'open' }), item('e', 40, 50)];
-  // 常驻条宽度按内容固定在像素上，不随轴缩放变化，因此不同 dw 下与 c 的重叠不同。
-  const expected = { 22: [['a', 'd'], ['b', 'c', 'e']], 28: [['a', 'c', 'd'], ['b', 'e']] };
   for (const dw of [22, 28]) {
     const g = { ...G, dw, W: 120 * dw };
     const plan = ctx.tlBuildPlan(events, g);
-    assert.deepEqual(rows(plan)[0], expected[dw]);
+    assert.deepEqual(rows(plan)[0], [['a', 'c', 'd'], ['b', 'e']]);
     const slots = plan[0].lanes.flatMap(l => l.slots);
-    const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(id => slots.find(s => s.e.id === id));
+    const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(id => slots.find(s => s.e.id === id));
     // 常驻是条：左缘对齐开始时间，宽度按内容撑开，不再当点位。
     assert.ok(!a.point);
     assert.equal(a.left, a.start);
@@ -82,8 +80,8 @@ test('常驻按内容宽度成条并左对齐开始时间，短条按点位占�
     // 同起点的常驻条与短点位互斥：常驻占内容宽度，点位让到下一行。
     assert.ok(a.right > b.right);
     // 点位的说明牌右界让位给同行下一项，几何右牌不越过后续条起点。
-    assert.equal(c.limitR, (dw === 22 ? e : d).start);
-    assert.ok(c.right <= (dw === 22 ? e : d).left);
+    assert.equal(c.limitR, d.start);
+    assert.ok(c.right <= d.left);
     assert.equal(d.end, 120 * dw);
   }
 });
@@ -110,4 +108,29 @@ test('横向往返保留相同行序和间距，跨边缘时空道连续收放',
   assert.deepEqual(view(281), initial);
   assert.equal(view(280).groups[0].rows[0].weight, 1);
   assert.equal(view(3000).groups.length, 0);
+});
+
+test('绘制时间吸附：起止统一到当天 12:00 / 04:00，点事件保持零时长', () => {
+  const snap = (iso) => new Date(iso);
+  const hhmm = (d) => `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  const ymd = (d) => d.toISOString().slice(0, 10);
+  const s = snap('2026-12-16T06:00:00Z'), e = snap('2026-12-30T03:59:00Z');
+  const ss = ctx.tlSnapStart(s), ee = ctx.tlSnapEnd(e, s);
+  assert.equal(ymd(ss), '2026-12-16');
+  assert.equal(hhmm(ss), '12:00');
+  assert.equal(ymd(ee), '2026-12-30');
+  assert.equal(hhmm(ee), '04:00');
+  // 同日有跨度但结束早于吸附开始：结束顺延到次日 04:00
+  const s2 = snap('2026-12-01T06:00:00Z'), e2 = snap('2026-12-01T20:00:00Z');
+  assert.equal(ymd(ctx.tlSnapEnd(e2, s2)), '2026-12-02');
+  assert.equal(hhmm(ctx.tlSnapEnd(e2, s2)), '04:00');
+  // 零时长点事件（end == start，如终末地内容更新）：结束与吸附开始重合，保持时间点形态
+  const s3 = snap('2026-12-01T16:00:00Z'), e3 = snap('2026-12-01T16:00:00Z');
+  assert.equal(ctx.tlSnapEnd(e3, s3).getTime(), ctx.tlSnapStart(s3).getTime());
+  const plan = ctx.tlBuildPlan([item('x', 2, 2, { catLabel: '更新' })], G);
+  assert.ok(plan[0].lanes[0].slots[0].point);
+  // 排道几何也用吸附时刻：item 的真实开始是第 2 天 00:00，吸附到 12:00 即 +0.5 天
+  const plan2 = ctx.tlBuildPlan([item('y', 2, 2, { catLabel: '活动' })], G);
+  const slot = plan2[0].lanes[0].slots[0];
+  assert.equal(slot.start, (2.5 * DAY - G.vsMs) / DAY * G.dw);
 });

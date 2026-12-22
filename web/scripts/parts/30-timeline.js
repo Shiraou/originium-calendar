@@ -19,6 +19,24 @@ function tlSigOf(title){
   return { type: found[0], full: found.concat(tags.filter(function (word) { return text.includes(word); })).join('+') };
 }
 
+/* ── 绘制时间吸附 ─────────────────────────────────────────────
+   时间轴绘制时，开始统一吸附到所在日 12:00、结束吸附到所在日 04:00，
+   让所有条的起止落在固定刻度、间距统一。同日有跨度但结束早于吸附开始则顺延一天；
+   零时长点事件（end == start）保持与开始重合，不被撑成区间。
+   只作用于时间轴几何与轴内时间文案，不改 EVENTS 真实时刻
+   （详情弹窗、列表、雷达与提醒仍按真实时间）。仅依赖 DAY，便于无 DOM 单测。 */
+function tlSnapStart(d){
+  return new Date(Math.floor(d.getTime() / DAY) * DAY + 12 * (DAY / 24));
+}
+function tlSnapEnd(d, s){
+  var sSnap = tlSnapStart(s).getTime();
+  // 零时长点事件（end == start，如终末地「内容更新」）：吸附后仍与开始重合，保持时间点形态
+  if (s && d.getTime() <= s.getTime()) return new Date(sSnap);
+  var end = Math.floor(d.getTime() / DAY) * DAY + 4 * (DAY / 24);
+  if (s && end <= sSnap) end += DAY;
+  return new Date(end);
+}
+
 /* 兑换期等有明确范围的更新始终保留区间，点状说明牌只向右占位。 */
 function tlIsPoint(e, width){
   if (e.kind === 'open' || e.kind === 'permanent') return false;
@@ -29,9 +47,10 @@ function tlIsPoint(e, width){
 function tlPadEnd(G, events){
   var right = G.W;
   events.forEach(function (e) {
-    var width = e.e ? (e.e - e.s) / DAY * G.dw : 0;
+    var sMs = tlSnapStart(e.s).getTime();
+    var width = e.e ? (tlSnapEnd(e.e, e.s).getTime() - sMs) / DAY * G.dw : 0;
     if (!tlIsPoint(e, width)) return;
-    var x = (+e.s - G.vsMs) / DAY * G.dw + Math.max(0, width) / 2;
+    var x = (sMs - G.vsMs) / DAY * G.dw + Math.max(0, width) / 2;
     right = Math.max(right, x + 210);
   });
   G.totalDays = Math.ceil(right / G.dw);
@@ -46,17 +65,19 @@ function tlPermBarPx(e){
   if (typeof getComputedStyle !== 'function' || !document || !document.documentElement) {
     var w = 0;
     for (var i = 0; i < name.length; i++) w += name.charCodeAt(i) > 255 ? 13 : 7;
-    return Math.max(170, w + 24 + 16 + 90 + 56);
+    return Math.max(170, w + 24 + 16 + 90 + 28);
   }
   var m = tlMetrics(), tw = tlMeasurer(m);
   var nameW = tw(name, 600, m.nameFs, 'sans');
   var relW = tw('长期开放', 500, m.relFs, 'tech') + m.relPadX * 2 + 2;
-  return Math.max(170, m.padL + m.ico + m.gap + nameW + m.gap + relW + m.padR + 56);
+  return Math.max(170, m.padL + m.ico + m.gap + nameW + m.gap + relW + m.padR + 28);
 }
 
 function tlSlot(e, G){
-  var start = (+e.s - G.vsMs) / DAY * G.dw;
-  var end = e.kind === 'permanent' ? start + tlPermBarPx(e) : (e.e ? (+e.e - G.vsMs) / DAY * G.dw : G.W);
+  var sMs = tlSnapStart(e.s).getTime();
+  var start = (sMs - G.vsMs) / DAY * G.dw;
+  var end = e.kind === 'permanent' ? start + tlPermBarPx(e)
+    : (e.e ? (tlSnapEnd(e.e, e.s).getTime() - G.vsMs) / DAY * G.dw : G.W);
   end = Math.max(start, end);
   var width = end - start;
   var point = tlIsPoint(e, width);
@@ -405,8 +426,8 @@ function tlPointIcon(){
 function tlBarHtml(e, ctx, slot){
   var vsMs = ctx.vsMs, veMs = ctx.veMs, dw = ctx.dw, W = ctx.W;
   var todayX = ctx.todayX, t0 = ctx.t0;
-  var sT = e.s.getTime();
-  var eT = e.e ? e.e.getTime() : (e.kind === 'permanent' ? sT : veMs);
+  var sT = tlSnapStart(e.s).getTime();
+  var eT = e.e ? tlSnapEnd(e.e, e.s).getTime() : (e.kind === 'permanent' ? sT : veMs);
   var clipped = sT < t0 - 1;
   var left = slot ? slot.start : (sT - vsMs) / DAY * dw;
   var width = slot ? slot.end - slot.start : (eT - sT) / DAY * dw;
@@ -430,7 +451,7 @@ function tlBarHtml(e, ctx, slot){
     var cx = slot ? slot.x : left + Math.max(0, width) / 2;
     var zLeft = slot ? Math.max(0, Math.min(W - 10, slot.left)) : Math.max(0, Math.min(W - 10, cx - 5));
     var when = cat === '更新' ? '' :
-      fmtMDHM(e.s) + (eT > sT ? ' → ' + fmtMDHM(e.e) : '');
+      fmtMDHM(new Date(sT)) + (eT > sT ? ' → ' + fmtMDHM(new Date(eT)) : '');
     var relFull = e.status === 'ended' ? '已结束' : relLabel(e);
     var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
     /* 时间点只保留箭头符号，不再附加文字方框 */
@@ -447,7 +468,7 @@ function tlBarHtml(e, ctx, slot){
     '</div>';
   }
 
-  /* 更新范围条：左端按时间点语义保留 ↘ 箭头，右侧仍按结束时间形成范围 */
+  /* 更新范围条：左端 ↘ 箭头对齐开始时间，条体从箭头右侧 13px 起（与时间点说明牌一致），右侧仍按结束时间成条 */
   var rangeUpdate = cat === '更新';
   if (rangeUpdate) cls += ' sr-update-range';
   var realW = Math.max(10, width);
@@ -457,6 +478,7 @@ function tlBarHtml(e, ctx, slot){
   } else if (e.status === 'ended' || e.status === 'permanent') {
     progW = realW; // 已结束 / 常驻已开始即按 100% 铺满底缘信号黄进度
   }
+  if (rangeUpdate && progW !== null) progW = Math.max(0, progW - 13);
   var rel = e.status === 'ended' ? '已结束' : relLabel(e);
   var mini = e.status === 'ended' ? '已结束' : relMini(e);
   return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
@@ -642,8 +664,8 @@ function layoutSerialBars(gantt, px0, px1){
         w = Math.max(0, Math.min(x.w, x.l + x.w - px0));
         inEl.style.maxWidth = w.toFixed(1) + 'px';
       }
-      // 更新范围条的 ↘ 在开始时间处、占条左端 16px，条内文字随左缘让位，起止及进度不变。
-      if (b.classList.contains('sr-update-range')) w -= 16 + m.gap;
+      // 更新范围条的 ↘ 占左端 13px，条内文字随条体左缘让位，起止及进度不变。
+      if (b.classList.contains('sr-update-range')) w -= 13 + m.gap;
       var rel = e.status === 'ended' ? '已结束' : relLabel(e);
       var mini = e.status === 'ended' ? '已结束' : relMini(e);
       var whenEl = b.querySelector('.sr-when');
