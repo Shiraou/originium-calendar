@@ -447,18 +447,21 @@ function tlBarHtml(e, ctx, slot){
     '</div>';
   }
 
-  /* 更新范围条与普通活动同款：不再把时间点箭头纳入条内 */
+  /* 更新范围条：左端按时间点语义保留 ↘ 箭头，右侧仍按结束时间形成范围 */
+  var rangeUpdate = cat === '更新';
+  if (rangeUpdate) cls += ' sr-update-range';
   var realW = Math.max(10, width);
   var progW = null;
   if (e.status === 'ongoing' && e.e) {
     progW = Math.max(0, Math.min(realW, todayX - left));
-  } else if (e.status === 'ended') {
-    progW = realW; // 已结束按 100% 铺满底缘信号黄进度
+  } else if (e.status === 'ended' || e.status === 'permanent') {
+    progW = realW; // 已结束 / 常驻已开始即按 100% 铺满底缘信号黄进度
   }
   var rel = e.status === 'ended' ? '已结束' : relLabel(e);
   var mini = e.status === 'ended' ? '已结束' : relMini(e);
   return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
     '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
+    (rangeUpdate ? tlPointIcon() : '') +
     '<div class="sr-in">' +
       '<span class="sr-ico">' + catIcon(cat) + '</span>' +
       '<span class="sr-name">' + esc(e.title) + '</span>' +
@@ -639,6 +642,8 @@ function layoutSerialBars(gantt, px0, px1){
         w = Math.max(0, Math.min(x.w, x.l + x.w - px0));
         inEl.style.maxWidth = w.toFixed(1) + 'px';
       }
+      // 更新范围条的 ↘ 在开始时间处、占条左端 16px，条内文字随左缘让位，起止及进度不变。
+      if (b.classList.contains('sr-update-range')) w -= 16 + m.gap;
       var rel = e.status === 'ended' ? '已结束' : relLabel(e);
       var mini = e.status === 'ended' ? '已结束' : relMini(e);
       var whenEl = b.querySelector('.sr-when');
