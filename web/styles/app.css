@@ -283,7 +283,7 @@ html.dark .sec-slider span{background:var(--n-700);}
   padding:4px 6px;margin-bottom:12px;background:var(--surface-sunken);
 }
 
-/* 胶囊页签：选中反转为墨底白字，墨底在切换时滑过去 */
+/* 胶囊页签：选中为标志黄底墨字，黄色滑块在切换时滑过去 */
 .seg{
   position:relative;display:inline-flex;align-items:center;gap:2px;padding:2px;flex:none;
   border-radius:999px;background:var(--surface-muted);
@@ -291,7 +291,7 @@ html.dark .sec-slider span{background:var(--n-700);}
 .seg::after{
   content:"";position:absolute;top:2px;bottom:2px;left:0;z-index:0;
   width:var(--ind-w,0px);transform:translateX(var(--ind-x,0px));
-  border-radius:999px;background:var(--surface-inverse);
+  border-radius:999px;background:var(--action);
 }
 .seg.is-ready::after{transition:transform var(--d-fast) var(--ease-standard),width var(--d-fast) var(--ease-standard);}
 .seg-btn{
@@ -302,8 +302,8 @@ html.dark .sec-slider span{background:var(--n-700);}
 }
 .seg-btn .gmark{width:7px;height:7px;}
 .seg-btn .cnt{font-family:var(--font-tech);font-size:12px;opacity:.7;font-variant-numeric:tabular-nums;}
-.seg-btn.active{color:var(--ink-inverse);}
-@media (hover:hover){ .seg-btn:hover{color:var(--ink);} .seg-btn.active:hover{color:var(--ink-inverse);} }
+.seg-btn.active{color:var(--on-action);}
+@media (hover:hover){ .seg-btn:hover{color:var(--ink);} .seg-btn.active:hover{color:var(--on-action);} }
 
 /* 楔形页签：选中项黄底墨字，右侧斜切；栏底一条墨线（sm 档：高 32px，字 12px）。
    底部 2px 墨线让整栏比相邻按钮高 2px，视觉下移 1px 与「回到今天」文字基线对齐 */
@@ -372,7 +372,7 @@ html.dark .sec-slider span{background:var(--n-700);}
 .empty b{display:block;color:var(--ink);font-size:16px;font-weight:700;margin-bottom:8px;}
 .empty .btn{margin-top:16px;}
 
-/* ── 近期关注：右侧栏单列，一条左缘色条 + 一个大数字 ──────── */
+/* ── 近期关注：右侧栏单列，一条左缘色条 + 大字「数字 + 英文单位」 ──────── */
 .radar{display:flex;flex-direction:column;gap:36px;min-width:0;}
 .rd-col{min-width:0;}
 .rd-head{display:flex;align-items:baseline;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--ink);}
@@ -387,11 +387,11 @@ html.dark .sec-slider span{background:var(--n-700);}
   transition:background var(--d-fast) var(--ease-standard);
 }
 .rd-when{
-  flex:none;width:96px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
-  font-family:var(--font-tech);font-size:2rem;line-height:1;font-weight:500;letter-spacing:-.03em;
+  flex:none;width:104px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  font-family:var(--font-tech);font-size:1.5rem;line-height:1;font-weight:500;letter-spacing:-.03em;
   font-variant-numeric:tabular-nums;color:var(--ink);
 }
-.rd-when b{font-weight:500;}
+.rd-when b{font-weight:500;white-space:nowrap;}
 .rd-when small{display:block;font-family:var(--font-sans);font-size:12px;font-weight:500;color:var(--ink-secondary);letter-spacing:0;margin-top:6px;line-height:1.1;}
 /* 3 天内截止只换警示色，不再加感叹号 */
 .rd-item.urgent .rd-when b{color:var(--danger);}
@@ -735,7 +735,7 @@ html.dark .sec-slider span{background:var(--n-700);}
 .ws-side .sec-en{font-size:1.25rem;}
 .ws-side .sec-zh{font-size:1.625rem;}
 .ws-side .rd-head .rd-sub{display:none;}
-.ws-side .rd-when{width:80px;font-size:1.625rem;}
+.ws-side .rd-when{width:88px;font-size:1.25rem;}
 .ws-side .rd-item{gap:12px;padding:12px 4px 12px 12px;}
 
 /* ── 日历模块：排版内固定模块，直角 + 墨带标题 + 细描边 ───── */
@@ -837,7 +837,7 @@ html.dark .sec-slider span{background:var(--n-700);}
   .l-item{flex-wrap:wrap;row-gap:8px;}
   .l-side{flex-direction:row;align-items:center;width:100%;padding-left:46px;text-align:left;gap:10px;flex-wrap:wrap;}
   .l-range{white-space:normal;}
-  .rd-when{width:76px;font-size:1.625rem;}
+  .rd-when{width:88px;font-size:1.25rem;}
   .rd-item{gap:12px;padding:12px 4px 12px 12px;}
   .drawer{top:auto;left:0;right:0;bottom:0;width:auto;max-height:88vh;border-left:0;border-top:1px solid var(--line);
           --sx:0;--sy:var(--shift-lg);}
@@ -846,7 +846,7 @@ html.dark .sec-slider span{background:var(--n-700);}
 
 @media (max-width:360px){
   /* 320 级窄屏：近期关注时间列收窄，元信息允许折行，时间始终完整 */
-  .rd-when{width:68px;font-size:1.5rem;}
+  .rd-when{width:80px;font-size:1.125rem;}
   .rd-meta{flex-wrap:wrap;white-space:normal;row-gap:2px;}
 }
 

@@ -357,15 +357,15 @@ html.dark .sec-slider span{background:#d9d9d9;}
 
 /* 窄屏滑块列宽按原意生效（.ws-side 提高过优先级，会把 ≤640/≤360 的旧规则压掉） */
 @media (max-width:640px){
-  .ws-side .rd-when{width:76px;font-size:1.625rem;}
+  .ws-side .rd-when{width:88px;font-size:1.25rem;}
 }
 @media (max-width:360px){
-  .ws-side .rd-when{width:68px;font-size:1.5rem;}
+  .ws-side .rd-when{width:80px;font-size:1.125rem;}
   .rd-col{--rd-h:74px;}
 }
-/* 821–1100 两列等宽模式：卡片被日历模块挤窄，收窄大数字列并允许元信息折行，避免日期被截 */
+/* 821–1100 两列等宽模式：卡片被日历模块挤窄，收窄大字列并允许元信息折行，避免日期被截 */
 @media (min-width:821px) and (max-width:1100px){
-  .ws-side .rd-when{width:60px;font-size:1.375rem;}
+  .ws-side .rd-when{width:76px;font-size:1.0625rem;}
   .ws-side .rd-when small{font-size:11px;white-space:nowrap;}
   .ws-side .rd-meta{flex-wrap:wrap;white-space:normal;gap:2px 4px;}
 }

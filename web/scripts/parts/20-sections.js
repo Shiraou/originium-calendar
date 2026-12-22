@@ -50,8 +50,8 @@ function renderRadar() {
         const e = it.e;
         const urgent = kind === 'end' && it.rem <= 3 * DAY;
         const big = kind === 'end'
-          ? (it.rem <= DAY ? `<b>${Math.max(1, Math.round(it.rem / HOUR))}</b><small>小时后截止</small>` : `<b>${Math.ceil(it.rem / DAY)}</b><small>天后截止</small>`)
-          : (it.wait <= DAY ? `<b>${Math.max(1, Math.round(it.wait / HOUR))}</b><small>小时后开启</small>` : `<b>${Math.ceil(it.wait / DAY)}</b><small>天后开启</small>`);
+          ? (it.rem <= DAY ? `<b>${Math.max(1, Math.round(it.rem / HOUR))} Hours</b><small>后截止</small>` : `<b>${Math.ceil(it.rem / DAY)} Days</b><small>后截止</small>`)
+          : (it.wait <= DAY ? `<b>${Math.max(1, Math.round(it.wait / HOUR))} Hours</b><small>后开启</small>` : `<b>${Math.ceil(it.wait / DAY)} Days</b><small>后开启</small>`);
         const when = kind === 'end' ? fmtMDHM(e.e) : fmtMDHM(e.s);
         const p = kind === 'end' ? progressOf(e) : null;
         return `<button class="rd-item cat-${catKey(catOf(e))} ${urgent ? 'urgent' : ''}" type="button" data-i="${e.idx}" title="${esc(e.title)}">
