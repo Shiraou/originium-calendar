@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-21T05:31:24.678416+08:00",
+  "fetchedAt": "2026-12-22T22:59:43.561958+08:00",
   "version": "至 2026-12-30",
   "stats": {
     "total": 462,
@@ -19,7 +19,7 @@
     "archived": 559,
     "refreshed": 8,
     "added": 0,
-    "updated": 0,
+    "updated": 2,
     "history": 551,
     "ephemeral": 0
   },
@@ -8588,7 +8588,7 @@
       "provider": "biligame-calendar",
       "eventId": "biligame-calendar:ec458-shop",
       "title": "星星不愿入睡·兑换截止",
-      "category": "activity",
+      "category": "update",
       "start": "2026-12-02 12:00:00",
       "end": "2026-12-23 03:59:00",
       "startDate": "2026-12-02",
@@ -8599,7 +8599,8 @@
       "url": "https://wiki.biligame.com/arknights/%E9%A6%96%E9%A1%B5%E6%B4%BB%E5%8A%A8%E6%9D%BF%E5%9D%97",
       "observe": [
         "end"
-      ]
+      ],
+      "parent": "SideStory「星星不愿入睡」"
     },
     {
       "gameId": "arknights",
@@ -8637,7 +8638,7 @@
       "provider": "biligame-calendar",
       "eventId": "biligame-calendar:ec460-shop",
       "title": "未许之地·兑换截止",
-      "category": "activity",
+      "category": "update",
       "start": "2026-12-16 04:00:00",
       "end": "2026-12-30 03:59:00",
       "startDate": "2026-12-16",
@@ -8648,7 +8649,8 @@
       "url": "https://wiki.biligame.com/arknights/%E9%A6%96%E9%A1%B5%E6%B4%BB%E5%8A%A8%E6%9D%BF%E5%9D%97",
       "observe": [
         "end"
-      ]
+      ],
+      "parent": "SideStory「未许之地」·复刻"
     },
     {
       "gameId": "arknights",
