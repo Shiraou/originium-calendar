@@ -8,7 +8,7 @@
 - 默认五个观测点：开始前 1 天、开始当天、结束前 2 天、结束前 1 天、结束当天；同阶段内未发出的旧提醒由新提醒覆盖。
 - 归档只增不删，增量窗口外的历史冻结不再重扫，补发窗口内的旧提醒会补齐。
 - 单文件页面包含串行/并行时间轴、列表、月历与详情弹窗，支持深浅主题、键盘操作和响应式布局。
-- 自动化验证：Python 25 项单元测试、Node 6 项时间轴逻辑测试。
+- 自动化验证：Python 25 项单元测试、Node 7 项时间轴逻辑测试。
 
 ## 环境要求
 
@@ -37,6 +37,14 @@ python scripts/build_timeline.py --open
 `providers` 列出已注册的数据源；`run --dry-run` 只计算不写文件；构建脚本把最新缓存内联进 `web/originium-calendar.html`，浏览器打开这个页面即可离线浏览。仓库不包含生成页，克隆后需先运行构建脚本。
 
 正式运行去掉 `--dry-run`，会抓取数据、写出日报与待发送清单、更新提醒状态并清理过期文件。
+
+## 在线页面
+
+<https://shiraou.github.io/originium-calendar/>
+
+仓库通过 GitHub Actions 自动构建发布（`.github/workflows/pages.yml`）：推送到 `main`、每天定时刷新或手动触发时，以 `config.example.json` 作为配置抓取最新数据、构建单文件页面并部署到 GitHub Pages。生成页仍不入库。
+
+首次使用需在仓库 Settings → Pages → Build and deployment 把 Source 设为 **GitHub Actions**。
 
 ## 命令参考
 
@@ -73,6 +81,7 @@ python scripts/build_timeline.py --open
 
 ```text
 .
+├── .github/workflows/       # GitHub Pages 自动构建与部署
 ├── config.example.json      # 配置模板
 ├── providers/               # 四个数据源适配器与公共请求层
 ├── scripts/                 # 提醒 CLI 与页面构建器
