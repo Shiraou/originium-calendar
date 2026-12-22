@@ -1,43 +1,123 @@
 # ORIGINIUM CALENDAR
 
-为《明日方舟》和《明日方舟：终末地》提供活动抓取、提醒排期与离线时间轴。Python 标准库即可运行，前端没有构建依赖。
+为《明日方舟》和《明日方舟：终末地》抓取活动排期、生成去重提醒，并构建可离线浏览的单文件时间轴页面。后端只用 Python 标准库，前端是原生 HTML/CSS/JS，没有第三方运行时依赖。
+
+## 功能
+
+- 四个数据源按主备顺序尝试，失败自动切换，全部失败时回退本地缓存快照。
+- 默认五个观测点：开始前 1 天、开始当天、结束前 2 天、结束前 1 天、结束当天；同阶段内未发出的旧提醒由新提醒覆盖。
+- 归档只增不删，增量窗口外的历史冻结不再重扫，补发窗口内的旧提醒会补齐。
+- 单文件页面包含串行/并行时间轴、列表、月历与详情弹窗，支持深浅主题、键盘操作和响应式布局。
+- 自动化验证：Python 25 项单元测试、Node 6 项时间轴逻辑测试。
+
+## 环境要求
+
+- Python 3.10 或更高（项目在 3.13 上验证）。
+- Node.js 18 或更高，仅运行前端逻辑测试时需要。
+- 无需 `pip install` 或 `npm install`。
 
 ## 快速开始
 
-`powershell
+```bash
+cp config.example.json config.json
+python scripts/calendar_reminder.py providers
+python scripts/calendar_reminder.py run --dry-run
+python scripts/build_timeline.py --open
+```
+
+Windows PowerShell：
+
+```powershell
 Copy-Item config.example.json config.json
 python scripts/calendar_reminder.py providers
 python scripts/calendar_reminder.py run --dry-run
-python scripts/build_timeline.py
-`
+python scripts/build_timeline.py --open
+```
 
-浏览器打开 web/originium-calendar.html 即可离线浏览。config.json 与 data/ 是本机配置和运行数据，不纳入 Git。
+`providers` 列出已注册的数据源；`run --dry-run` 只计算不写文件；构建脚本把最新缓存内联进 `web/originium-calendar.html`，浏览器打开这个页面即可离线浏览。仓库不包含生成页，克隆后需先运行构建脚本。
+
+正式运行去掉 `--dry-run`，会抓取数据、写出日报与待发送清单、更新提醒状态并清理过期文件。
+
+## 命令参考
+
+| 命令 | 作用 |
+| --- | --- |
+| `python scripts/calendar_reminder.py run` | 抓取、排期、写日报与清单、更新状态、清理历史 |
+| `python scripts/calendar_reminder.py fetch` | 只更新归档缓存，不生成提醒 |
+| `python scripts/calendar_reminder.py list` | 列出全部事件，含历史归档 |
+| `python scripts/calendar_reminder.py plan` | 查看排期计划 |
+| `python scripts/calendar_reminder.py prune` | 只清理过期的日报、清单与提醒记录 |
+| `python scripts/calendar_reminder.py providers` | 列出已注册数据源 |
+| `python scripts/build_timeline.py` | 生成单文件页面；加 `--open` 生成后用默认浏览器打开 |
+
+`run`、`fetch`、`list` 支持 `--game <gameId>` 和 `--today YYYY-MM-DD`；`run`、`fetch` 还支持 `--full`，忽略增量窗口强制全量重建归档。退出码：`0` 正常、`1` 降级运行（用了备份源或缓存）、`2` 严重失败（无任何可用数据）。
+
+## 配置
+
+从 `config.example.json` 复制出本地 `config.json`。常用项：
+
+| 键 | 说明 |
+| --- | --- |
+| `timezone_offset_hours` | 游戏时区，默认 UTC+8 |
+| `observe_points` | 开始/结束前后的观测点天数 |
+| `late_window_days` | 补发窗口，默认 3 天 |
+| `incremental_window_days` | 增量窗口，窗口外的已归档条目冻结 |
+| `retention_days` | 日报、清单与提醒记录的保留天数 |
+| `channels` | 输出渠道，默认 `console`、`file` |
+| `games` | 每个游戏的显示名、启用状态与数据源顺序 |
+| `providers` | 各数据源的地址、超时与抓取策略 |
+
+`qq` 渠道由执行 agent 发送，脚本只生成待发送清单，不直接投递消息；投递目标只写在本地配置里，不随仓库发布。数据目录可用环境变量 `CALENDAR_DATA_DIR` 覆盖，默认项目根目录下的 `data/`。
 
 ## 项目结构
 
-- providers/：日历数据源适配器
-- scripts/：提醒 CLI 与页面构建器
-- web/template.html：页面模板（构建脚本读取的 HTML 外壳，注入样式与数据）
-- web/styles/app.css：页面样式
-- web/scripts/app.js：页面交互与渲染
-- web/originium-calendar.html：读取本地缓存生成的单文件页面
-- references/：游戏及数据源规则
-- docs/：运维与设计说明
-- tests/：自动化回归测试
+```text
+.
+├── config.example.json      # 配置模板
+├── providers/               # 四个数据源适配器与公共请求层
+├── scripts/                 # 提醒 CLI 与页面构建器
+├── web/
+│   ├── template.html        # 页面外壳
+│   ├── styles/              # 样式源码，按文件名顺序拼接
+│   ├── scripts/             # 交互源码，按文件名顺序拼接
+│   └── originium-calendar.html  # 构建产物，不入库
+├── tests/                   # Python 单元测试与 Node 时间轴测试
+├── references/              # 两个游戏的抓取规则与踩坑记录
+├── docs/                    # 设计与运维说明
+├── SKILL.md                 # Skill 工作流与框架规则
+└── LICENSE                  # MIT 许可证
+```
+
+`web/styles/parts/` 与 `web/scripts/parts/` 按文件名顺序拼接后内联进生成页；parts 脚本在 `app.js` 之后执行，通过同名函数声明覆盖基础实现。
 
 ## 开发验证
 
-`powershell
+```bash
 python -m unittest discover -s tests -v
+node --test tests/timeline.test.cjs
 python scripts/build_timeline.py
 python scripts/calendar_reminder.py run --dry-run
-`
+```
 
-提醒状态和故障处理说明见 [运维说明](docs/operations.md)。视觉决策见 [设计说明](docs/design.md)。
+## 文档
 
-## 设计参考
+- [SKILL.md](SKILL.md)：Skill 工作流、框架规则与数据边界
+- [运维说明](docs/operations.md)：本地配置、提醒状态与故障处理
+- [设计说明](docs/design.md)：视觉规范、时间轴排布与响应式约定
+- [明日方舟数据源规则](references/arknights.md)
+- [终末地数据源规则](references/endfield.md)
+
+## 隐私与数据边界
+
+提交源码、文档和测试即可。`config.json`、`data/`（缓存、状态、日报、投递清单）、生成页、备份文件与 Python 缓存都已列入 `.gitignore`，不要强制添加。历史提交的作者邮箱使用 GitHub noreply 地址。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 Shira
+
+## 参考
 
 - [Endfield UI 设计规范](https://icaruszezen.github.io/endfield-ui/design/)
 - [Endfield UI 内容页示例](https://icaruszezen.github.io/endfield-ui/?path=%2Fdocs%2F%E7%A4%BA%E4%BE%8B-%E5%86%85%E5%AE%B9%E9%A1%B5--docs)
 
-借鉴其中克制的高亮色、纸面感中性色、清晰层级和紧凑信息布局。游戏品牌图形与具体应用场景遵循本项目已有视觉资产。
+借鉴其中克制的高亮色、纸面感中性色、清晰层级和紧凑信息布局。数据源为社区或公开接口，与游戏官方无隶属关系。

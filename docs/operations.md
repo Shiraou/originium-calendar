@@ -8,13 +8,13 @@
 
 ## 常用命令
 
-`powershell
+```powershell
 python scripts/calendar_reminder.py providers
 python scripts/calendar_reminder.py run --dry-run
 python scripts/calendar_reminder.py fetch
 python scripts/build_timeline.py
 python -m unittest discover -s tests -v
-`
+```
 
 run 会抓取数据、生成 outbox、更新提醒状态并按保留策略清理旧结果。预览请优先使用 --dry-run。配置外部投递渠道前，先理解本机发送流程的边界。
 
