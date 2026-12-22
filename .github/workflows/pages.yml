@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -33,8 +33,63 @@ jobs:
       - name: Prepare config
         run: cp config.example.json config.json
 
+      # 缓存快照（词条页精修结果与活动归档）存放在独立 data-cache 分支，
+      # 避免 main 膨胀，也避免每次构建冷启动导致 wiki 限流时缺精修条目。
+      - name: Restore cache snapshot
+        run: |
+          set -euo pipefail
+          mkdir -p data/cache
+          work="$RUNNER_TEMP/data-cache"
+          rm -rf "$work"
+          git worktree prune
+          if git ls-remote --exit-code --heads origin data-cache >/dev/null 2>&1; then
+            git fetch origin data-cache:refs/remotes/origin/data-cache
+            git worktree add --detach "$work" refs/remotes/origin/data-cache
+            for f in arknights.json arknights_enrich.json endfield.json; do
+              if [ -f "$work/$f" ]; then
+                cp "$work/$f" "data/cache/$f"
+              fi
+            done
+            echo "已从 data-cache 分支恢复缓存快照"
+          else
+            echo "data-cache 分支尚不存在，本次使用空缓存"
+          fi
+
       - name: Fetch calendar data
         run: python scripts/calendar_reminder.py fetch
+
+      - name: Persist cache snapshot
+        if: always()
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/data-cache"
+          shopt -s nullglob
+          present=()
+          for f in data/cache/arknights.json data/cache/arknights_enrich.json data/cache/endfield.json; do
+            [ -f "$f" ] && present+=("$f")
+          done
+          if [ ${#present[@]} -eq 0 ]; then
+            echo "没有可保存的缓存文件"
+            exit 0
+          fi
+          if [ ! -e "$work/.git" ]; then
+            rm -rf "$work"
+            empty_tree=$(git mktree </dev/null)
+            base=$(git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit-tree "$empty_tree" -m "chore(data-cache): 初始化缓存快照")
+            git worktree add --detach "$work" "$base"
+          fi
+          cp "${present[@]}" "$work/"
+          git -C "$work" config user.name "github-actions[bot]"
+          git -C "$work" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$work" add -A
+          if git -C "$work" diff --cached --quiet; then
+            echo "缓存快照无变化，跳过提交"
+            exit 0
+          fi
+          git -C "$work" commit -m "chore(data-cache): 更新缓存快照 ($(date -u +%Y-%m-%d))"
+          git -C "$work" push origin HEAD:refs/heads/data-cache
 
       - name: Build single-file page
         run: python scripts/build_timeline.py

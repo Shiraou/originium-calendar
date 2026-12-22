@@ -66,6 +66,8 @@ python scripts/build_timeline.py --open
 
 仓库通过 GitHub Actions 自动构建发布（`.github/workflows/pages.yml`）：推送到 `main`、每天定时刷新或手动触发时，以 `config.example.json` 作为配置抓取最新数据、构建单文件页面并部署到 GitHub Pages。生成页仍不入库。
 
+为免每次构建都从空缓存冷启动，构建时会从独立的 `data-cache` 分支恢复 `data/cache/` 下的三个公开数据快照（`arknights.json`、`arknights_enrich.json`、`endfield.json`），抓取与词条页精修完成后再把更新后的快照写回该分支。`main` 仍只保存源码与文档，配置、提醒状态、日报与投递清单不会被同步；workflow 通过 `GITHUB_TOKEN` 获得 `contents: write` 权限维护该分支。首次使用前需让远程存在带有初始快照的 `data-cache` 分支（可用本地 `data/cache/` 初始化），缺少该分支时 Actions 会按空缓存运行并在结束后自动创建。
+
 首次使用需在仓库 Settings → Pages → Build and deployment 把 Source 设为 **GitHub Actions**。
 
 ## 命令参考
@@ -146,7 +148,7 @@ python scripts/calendar_reminder.py run --dry-run
 
 ## 隐私与数据边界
 
-提交源码、文档和测试即可。`config.json`、`data/`（缓存、状态、日报、投递清单）、生成页、备份文件与 Python 缓存都已列入 `.gitignore`，不要强制添加。历史提交的作者邮箱使用 GitHub noreply 地址。
+提交源码、文档和测试即可。`config.json`、`data/`（缓存、状态、日报、投递清单）、生成页、备份文件与 Python 缓存都已列入 `.gitignore`，不要强制添加；唯一例外是 GitHub Actions 自动把 `data/cache/` 下的三个公开数据快照同步到独立的 `data-cache` 分支。历史提交的作者邮箱使用 GitHub noreply 地址。
 
 ## 许可证
 

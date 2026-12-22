@@ -25,6 +25,15 @@ run 会抓取数据、生成 outbox、更新提醒状态并按保留策略清理
 - fetch --full 会强制重建完整归档。不要对真实数据目录运行会覆盖状态的实验。
 - 页面日期按 timezone_offset_hours 解释，默认 UTC+8。
 
+## GitHub Actions 缓存分支
+
+`.github/workflows/pages.yml` 在构建前从远程 `data-cache` 分支恢复 `data/cache/arknights.json`、`arknights_enrich.json`、`endfield.json`，抓取完成后把更新后的快照写回该分支（仅内容变化时提交）。这样 runner 不会每次都以空缓存启动，避免 wiki 返回 HTTP 567 限流时历史活动缺少简介、分段与兑换截止，也无需把缓存放进 `main`。
+
+- 该分支只包含上述三个数据快照，不包含 `config.json`、提醒状态、日报或投递清单。
+- workflow 需要 `contents: write` 权限，提交身份为 `github-actions[bot]`；推送只指向 `data-cache`，不会再次触发 `main` 的构建。
+- 远程缺少 `data-cache` 分支时会按空缓存构建，并在结束时自动创建；也可用本地 `data/cache/` 中的文件手工初始化一次，作为历史资料的初始种子。
+- 日常 `fetch` 仍只精修进行中或结束宽限期内的活动，历史简介依赖初始种子与每次回写逐步累积；若怀疑缓存丢失，可查看 `data-cache` 分支最新提交与构建日志中的 `enrichFromCache`、`pageMissed`。
+
 ## Git 与隐私
 
-提交源码、文档和测试即可。不要强制添加本机配置、提醒状态、QQ outbox、缓存、备份或生成页面。推送前确认仓库地址与公开范围。
+提交源码、文档和测试即可。不要强制添加本机配置、提醒状态、QQ outbox、缓存、备份或生成页面；CI 同步公开数据快照到 `data-cache` 分支是唯一例外。推送前确认仓库地址与公开范围。

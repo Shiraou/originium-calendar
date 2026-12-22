@@ -59,7 +59,7 @@ node --test tests/timeline.test.cjs
 
 ## 配置与数据边界
 
-`config.json` 与整个 `data/` 目录只留在本地，不纳入 Git。`run` 会写出 `data/outbox/<日期>.md` 日报和待发送清单，并更新去重状态；`--dry-run` 不写文件也不写状态。构建页面只读缓存，不抓取数据、不发送提醒。
+`config.json` 与整个 `data/` 目录只留在本地，不纳入 `main`。GitHub Actions 构建时会把 `data/cache/` 下的 `arknights.json`、`arknights_enrich.json`、`endfield.json` 三个公开数据快照自动同步到独立的 `data-cache` 分支：先恢复缓存再抓取，构建后写回更新；配置、提醒状态、日报与投递清单不会进入该分支。`run` 会写出 `data/outbox/<日期>.md` 日报和待发送清单，并更新去重状态；`--dry-run` 不写文件也不写状态。构建页面只读缓存，不抓取数据、不发送提醒。
 
 `qq` 渠道由执行 agent 读取待发送清单后投递，脚本本身不发送消息。投递目标只写在本地配置中，不要提交到仓库。数据目录可用环境变量 `CALENDAR_DATA_DIR` 覆盖。
 

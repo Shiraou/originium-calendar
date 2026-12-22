@@ -312,6 +312,11 @@ wiki 的复刻/多期活动用 `/2`、`/3` 子页面区分，**且老页面的 A
 `stats.enrichFromCache` 是缓存套用次数，`stats.enrichCandidates` 是本轮有资格发请求的数量，
 `stats.pageMissed` 是抓失败且无缓存可用的数量；`pageMissed` 持续偏高说明 wiki 在拦你。
 
+GitHub Actions 每次构建都会从独立的 `data-cache` 分支恢复
+`data/cache/arknights_enrich.json`（以及两个游戏的归档快照），抓取完成后写回该分支。
+没有这一步时，CI 的 `pageMissed` 会让进行中活动退回 EventCalendar 粗粒度条目：
+没有 `ActInfo`、分段与兑换截止。初始历史资料由本地缓存灌入该分支一次，之后由每日构建持续累积。
+
 `config.json → providers.hypergryph-announce`：
 
 | 键             | 默认                           | 说明                     |
