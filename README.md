@@ -2,6 +2,28 @@
 
 为《明日方舟》和《明日方舟：终末地》抓取活动排期、生成去重提醒，并构建可离线浏览的单文件时间轴页面。后端只用 Python 标准库，前端是原生 HTML/CSS/JS，没有第三方运行时依赖。
 
+**在线演示**：<https://shiraou.github.io/originium-calendar/>
+
+## 界面预览
+
+### 时间轴[类型]
+
+同系列活动首尾相接，更新节点跟随所属活动。
+
+![时间轴类型视图](docs/screenshots/timeline-type.png)
+
+### 时间轴[顺序]
+
+每项活动单独一行，按时间顺序展开。
+
+![时间轴顺序视图](docs/screenshots/timeline-order.png)
+
+### 列表
+
+近一个月内结束及未来的活动列表。
+
+![列表视图](docs/screenshots/list.png)
+
 ## 功能
 
 - 四个数据源按主备顺序尝试，失败自动切换，全部失败时回退本地缓存快照。
@@ -92,7 +114,7 @@ python scripts/build_timeline.py --open
 │   └── originium-calendar.html  # 构建产物，不入库
 ├── tests/                   # Python 单元测试与 Node 时间轴测试
 ├── references/              # 两个游戏的抓取规则与踩坑记录
-├── docs/                    # 设计与运维说明
+├── docs/                    # 设计与运维说明，screenshots/ 为界面截图
 ├── SKILL.md                 # Skill 工作流与框架规则
 └── LICENSE                  # MIT 许可证
 ```
@@ -116,17 +138,20 @@ python scripts/calendar_reminder.py run --dry-run
 - [明日方舟数据源规则](references/arknights.md)
 - [终末地数据源规则](references/endfield.md)
 
+## 参考
+
+- [Endfield UI 设计规范](https://icaruszezen.github.io/endfield-ui/design/)
+
+借鉴其中克制的高亮色、纸面感中性色、清晰层级和紧凑信息布局。数据源为社区或公开接口，与游戏官方无隶属关系。
+
 ## 隐私与数据边界
 
 提交源码、文档和测试即可。`config.json`、`data/`（缓存、状态、日报、投递清单）、生成页、备份文件与 Python 缓存都已列入 `.gitignore`，不要强制添加。历史提交的作者邮箱使用 GitHub noreply 地址。
 
 ## 许可证
 
-[MIT](LICENSE) © 2026 Shira
+代码采用 [MIT](LICENSE) © 2026 Shira。
 
-## 参考
+本站由《明日方舟》与《明日方舟：终末地》游戏爱好者制作，网站内引用的活动名称、时间及相关文本资料，来自游戏官方公告与公开数据站，仅用于更好地呈现排期信息，其版权属于上海鹰角网络科技有限公司及其关联公司。
 
-- [Endfield UI 设计规范](https://icaruszezen.github.io/endfield-ui/design/)
-- [Endfield UI 内容页示例](https://icaruszezen.github.io/endfield-ui/?path=%2Fdocs%2F%E7%A4%BA%E4%BE%8B-%E5%86%85%E5%AE%B9%E9%A1%B5--docs)
-
-借鉴其中克制的高亮色、纸面感中性色、清晰层级和紧凑信息布局。数据源为社区或公开接口，与游戏官方无隶属关系。
+除非另有声明，本站其他内容采用[知识共享署名-非商业性使用-相同方式共享 4.0 国际授权（CC BY-NC-SA 4.0）](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans)。

@@ -62,8 +62,6 @@
 .cal-day.is-wk{color:var(--ink);}
 /* 非本月：ink-tertiary，仍可点击（点击会翻月，由 app.js 的事件委托处理） */
 .cal-day.is-out{color:var(--ink-tertiary);}
-/* 不可选：ink-disabled + 删除线（本页暂无禁选日期，保留规范样式） */
-.cal-day.is-disabled{color:var(--ink-disabled);text-decoration:line-through;cursor:default;}
 
 /* 今天：注册色洋红 2px 内描边框——不只靠颜色表示；同时取消 app.css 旧右上小三角 */
 .cal-day.is-today::after{content:none;display:none;}
@@ -79,7 +77,7 @@
 
 /* 悬停：ink 5% */
 @media (hover:hover){
-  .cal-day:not(.is-sel):not(.is-disabled):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);}
+  .cal-day:not(.is-sel):hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink);}
   .cal-day.is-sel:hover{background:var(--action);color:var(--on-action);}
   .cal-day.is-out:hover{color:var(--ink-tertiary);}
 }
