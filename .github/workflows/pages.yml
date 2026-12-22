@@ -21,7 +21,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      # 仓库为 SHA-256 对象格式，不指定时 checkout 默认初始化 SHA-1 仓库导致拉取失败
       - uses: actions/checkout@v4
+        env:
+          GIT_DEFAULT_HASH: sha256
 
       - uses: actions/setup-python@v5
         with:
