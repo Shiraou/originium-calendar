@@ -63,19 +63,27 @@ test('更新占父项下方的真实时间段，空档可复用，单筛更新�
   assert.deepEqual(rows(ctx.tlBuildPlan(children, G)), [[['x']], [['y']]]);
 });
 
-test('常驻与短条按点位占位互不遮挡，待定结束条保留到轴末', () => {
+test('常驻按内容宽度成条并左对齐开始时间，短条按点位占位，待定结束条保留到轴末', () => {
   const events = [item('a', 2, null, { kind: 'permanent' }), item('b', 2, 2),
     item('c', 10, 11), item('d', 30, null, { kind: 'open' }), item('e', 40, 50)];
+  // 常驻条宽度按内容固定在像素上，不随轴缩放变化，因此不同 dw 下与 c 的重叠不同。
+  const expected = { 22: [['a', 'd'], ['b', 'c', 'e']], 28: [['a', 'c', 'd'], ['b', 'e']] };
   for (const dw of [22, 28]) {
     const g = { ...G, dw, W: 120 * dw };
     const plan = ctx.tlBuildPlan(events, g);
-    assert.deepEqual(rows(plan)[0], [['a', 'c', 'd'], ['b', 'e']]);
+    assert.deepEqual(rows(plan)[0], expected[dw]);
     const slots = plan[0].lanes.flatMap(l => l.slots);
-    const [a, c, d] = ['a', 'c', 'd'].map(id => slots.find(s => s.e.id === id));
-    assert.ok(a.point && c.point && !d.point);
+    const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(id => slots.find(s => s.e.id === id));
+    // 常驻是条：左缘对齐开始时间，宽度按内容撑开，不再当点位。
+    assert.ok(!a.point);
+    assert.equal(a.left, a.start);
+    assert.ok(a.end - a.start >= 170);
+    assert.ok(c.point && !d.point);
+    // 同起点的常驻条与短点位互斥：常驻占内容宽度，点位让到下一行。
+    assert.ok(a.right > b.right);
     // 点位的说明牌右界让位给同行下一项，几何右牌不越过后续条起点。
-    assert.equal(c.limitR, d.start);
-    assert.ok(c.right <= d.left);
+    assert.equal(c.limitR, (dw === 22 ? e : d).start);
+    assert.ok(c.right <= (dw === 22 ? e : d).left);
     assert.equal(d.end, 120 * dw);
   }
 });

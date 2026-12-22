@@ -21,8 +21,7 @@ function tlSigOf(title){
 
 /* 兑换期等有明确范围的更新始终保留区间，点状说明牌只向右占位。 */
 function tlIsPoint(e, width){
-  if (e.kind === 'permanent') return true;
-  if (e.kind === 'open') return false;
+  if (e.kind === 'open' || e.kind === 'permanent') return false;
   return width <= 0 || (width < 44 && catOf(e) !== '更新');
 }
 
@@ -40,9 +39,24 @@ function tlPadEnd(G, events){
   G.veMs = G.vsMs + G.totalDays * DAY;
 }
 
+/* 常驻条按内容撑开：图标 + 活动名 + 长期开放胶囊 + 尾部渐隐，保证名字完整显示。
+   无 DOM 的单元测试环境按字符粗估，浏览器用 canvas 精确测量。 */
+function tlPermBarPx(e){
+  var name = String(e.title || '');
+  if (typeof getComputedStyle !== 'function' || !document || !document.documentElement) {
+    var w = 0;
+    for (var i = 0; i < name.length; i++) w += name.charCodeAt(i) > 255 ? 13 : 7;
+    return Math.max(170, w + 24 + 16 + 90 + 56);
+  }
+  var m = tlMetrics(), tw = tlMeasurer(m);
+  var nameW = tw(name, 600, m.nameFs, 'sans');
+  var relW = tw('长期开放', 500, m.relFs, 'tech') + m.relPadX * 2 + 2;
+  return Math.max(170, m.padL + m.ico + m.gap + nameW + m.gap + relW + m.padR + 56);
+}
+
 function tlSlot(e, G){
   var start = (+e.s - G.vsMs) / DAY * G.dw;
-  var end = e.kind === 'permanent' ? start : (e.e ? (+e.e - G.vsMs) / DAY * G.dw : G.W);
+  var end = e.kind === 'permanent' ? start + tlPermBarPx(e) : (e.e ? (+e.e - G.vsMs) / DAY * G.dw : G.W);
   end = Math.max(start, end);
   var width = end - start;
   var point = tlIsPoint(e, width);
@@ -384,11 +398,6 @@ function tlPointIcon(){
   return '<svg class="ico ico-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">' +
     '<path d="M6 6l12 12"/><path d="M18 10v8h-8"/></svg>';
 }
-/* 常驻时间点：无穷符号 ∞，表达「无限期 / 长期开放」 */
-function tlPermanentIcon(){
-  return '<svg class="ico ico-point" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt" stroke-linejoin="miter" aria-hidden="true">' +
-    '<path d="M12 12c-1.5-2-3-3.5-5-3.5a3.5 3.5 0 1 0 0 7c2 0 3.5-1.5 5-3.5 1.5 2 3 3.5 5 3.5a3.5 3.5 0 1 0 0-7c-2 0-3.5 1.5-5 3.5z"/></svg>';
-}
 
 /* ── 统一的条目渲染：串行泳道与并行单行都调用它 ──────────────
    时间条、时间点的样式只有这一套标准，避免并行另起一套。
@@ -401,6 +410,7 @@ function tlBarHtml(e, ctx, slot){
   var clipped = sT < t0 - 1;
   var left = slot ? slot.start : (sT - vsMs) / DAY * dw;
   var width = slot ? slot.end - slot.start : (eT - sT) / DAY * dw;
+  if (!slot && e.kind === 'permanent') width = tlPermBarPx(e);
   /* 类型模式沿用排道时的几何，避免极短活动滑过视野左边缘时变成条。 */
   var pointLike = slot ? slot.point : tlIsPoint(e, width);
   if (slot && slot.point) {
@@ -419,12 +429,12 @@ function tlBarHtml(e, ctx, slot){
   if (pointLike) {
     var cx = slot ? slot.x : left + Math.max(0, width) / 2;
     var zLeft = slot ? Math.max(0, Math.min(W - 10, slot.left)) : Math.max(0, Math.min(W - 10, cx - 5));
-    var when = e.kind === 'permanent' || cat === '更新' ? '' :
+    var when = cat === '更新' ? '' :
       fmtMDHM(e.s) + (eT > sT ? ' → ' + fmtMDHM(e.e) : '');
     var relFull = e.status === 'ended' ? '已结束' : relLabel(e);
     var relMiniTxt = e.status === 'ended' ? '已结束' : relMini(e);
-    /* 时间点只保留符号：更新=箭头，常驻=∞；不再附加文字方框 */
-    var pointIco = (e.kind === 'permanent') ? tlPermanentIcon() : tlPointIcon();
+    /* 时间点只保留箭头符号，不再附加文字方框 */
+    var pointIco = tlPointIcon();
     var limits = ' data-r="' + (slot ? slot.limitR : W) + '"';
     return '<div class="' + cls + ' sr-point"' + limits + ' data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + zLeft.toFixed(1) + 'px;width:10px">' +
       pointIco +
@@ -437,8 +447,7 @@ function tlBarHtml(e, ctx, slot){
     '</div>';
   }
 
-  var rangeUpdate = cat === '更新';
-  if (rangeUpdate) cls += ' sr-update-range';
+  /* 更新范围条与普通活动同款：不再把时间点箭头纳入条内 */
   var realW = Math.max(10, width);
   var progW = null;
   if (e.status === 'ongoing' && e.e) {
@@ -451,7 +460,6 @@ function tlBarHtml(e, ctx, slot){
   return '<div class="' + cls + '" data-i="' + e.idx + '" tabindex="0" role="button" aria-label="' + esc(eventAccessibleName(e)) + '" style="left:' + left.toFixed(1) + 'px;width:' + realW.toFixed(1) + 'px">' +
     '<i class="sr-bg">' + (progW !== null ? '<i class="bar-prog" style="width:' + progW.toFixed(1) + 'px"></i>' : '') + '</i>' +
     '<div class="sr-in">' +
-      (rangeUpdate ? tlPointIcon() : '') +
       '<span class="sr-ico">' + catIcon(cat) + '</span>' +
       '<span class="sr-name">' + esc(e.title) + '</span>' +
       '<span class="sr-rel"><span class="sr-full">' + esc(rel) + '</span><span class="sr-mini">' + esc(mini) + '</span></span>' +
@@ -631,8 +639,6 @@ function layoutSerialBars(gantt, px0, px1){
         w = Math.max(0, Math.min(x.w, x.l + x.w - px0));
         inEl.style.maxWidth = w.toFixed(1) + 'px';
       }
-      // 范围更新的 ↘ 位于条内，和类别块一起随左缘吸附，实际起止及进度不变。
-      if (b.classList.contains('sr-update-range')) w -= 16 + m.gap;
       var rel = e.status === 'ended' ? '已结束' : relLabel(e);
       var mini = e.status === 'ended' ? '已结束' : relMini(e);
       var whenEl = b.querySelector('.sr-when');

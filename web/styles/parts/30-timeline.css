@@ -168,6 +168,18 @@
   background-color:var(--surface-raised);border:1px solid var(--line);
   background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 55%,transparent) 0, transparent 42%);
 }
+/* 常驻条：左侧对齐开始时间，尾部渐隐表示无结束时间，胶囊不挤到最右 */
+.sr-bar.kind-permanent .sr-in{padding-right:64px;}
+.sr-bar.kind-permanent .sr-rel{margin-left:6px;}
+.sr-bar.kind-permanent .sr-bg{
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 56px),transparent 100%);
+  mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 56px),transparent 100%);
+}
+.sr-bar.kind-permanent.clip-left .sr-bg{
+  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 56px),transparent 100%);
+  mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 56px),transparent 100%);
+}
+.sr-bar.kind-permanent.clip-left .sr-in{display:inline-flex;width:max-content;max-width:100%;}
 
 .sr-in{
   position:relative;z-index:2;height:100%;display:flex;align-items:center;gap:8px;
@@ -224,11 +236,6 @@
   background-image:linear-gradient(to top, color-mix(in srgb,var(--cc) 82%,transparent) 0, transparent 100%);
 }
 
-/* 范围更新的箭头跟随可见条首。极窄时仅保留箭头。 */
-.sr-update-range .ico-point{width:16px;height:16px;flex:none;color:var(--ink);}
-.sr-update-range.sr-c5 .sr-in{display:flex;justify-content:center;padding:0;}
-.sr-update-range.sr-c5 .sr-in > :not(.ico-point){display:none;}
-
 /* ── 瞬时节点：向右下箭头 + 与普通条同规格的说明牌 ────────── */
 .sr-bar.sr-point{overflow:visible;z-index:3;}
 /* 时间点图标沿用 .ico 组件规范（stroke=currentColor），脱离 10px 定位容器居中 */
@@ -238,7 +245,6 @@
 }
 .sr-bar.sr-point.state-ongoing .ico-point{color:var(--action);}
 .sr-bar.sr-point.state-upcoming .ico-point{color:var(--cc,var(--ink-tertiary));}
-.sr-bar.sr-point.state-permanent .ico-point{color:var(--ink);}
 /* 说明牌高度与文字规格与正常活动条 .sr-bar 完全一致（bar-h / 13px / 24px 图标） */
 .sr-note{
   position:absolute;top:50%;left:calc(100% + 8px);transform:translateY(-50%);
