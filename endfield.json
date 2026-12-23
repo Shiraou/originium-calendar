@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-22T23:23:56.729881+08:00",
+  "fetchedAt": "2026-12-23T09:50:44.338661+08:00",
   "version": "version-9",
   "stats": {
     "total": 220,
@@ -15,7 +15,7 @@
     "archived": 220,
     "refreshed": 68,
     "added": 0,
-    "updated": 1,
+    "updated": 3,
     "history": 152,
     "ephemeral": 0
   },
@@ -3044,9 +3044,9 @@
       "title": "「恣游申领」",
       "category": "arsenal",
       "start": "2026-11-25 12:00:00",
-      "end": "2027-01-21 23:23:00",
+      "end": "2027-01-22 09:50:00",
       "startDate": "2026-11-25",
-      "endDate": "2027-01-21",
+      "endDate": "2027-01-22",
       "permanent": false,
       "status": "live",
       "note": "六星概率提升为甜美交易（长柄武器）。其余可出现的六星为扶摇、骁勇、J.E.T.、爆破单元、楔子、昔日精品。",
@@ -3108,7 +3108,7 @@
       "startDate": "2026-12-02",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "完成影拓丰碑中的对应挑战可领取嵌晶玉 ×1200、高阶培养自选箱Ⅲ等奖励。12 月 9 日 04:00 更新活动内容。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-monument-atrocity.webp"
     },
@@ -3300,7 +3300,7 @@
       "startDate": "2026-12-23",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "upcoming",
+      "status": "ended",
       "note": "“幸运萝卜”的妙趣游乐 的内容更新；妙趣游乐更新活动内容。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-lucky-turnip.webp",
       "observe": [
