@@ -1,13 +1,13 @@
 {
-  "fetchedAt": "2026-12-23T09:50:43.343287+08:00",
+  "fetchedAt": "2026-12-24T10:00:31.106082+08:00",
   "version": "至 2028-01-15",
   "stats": {
     "total": 465,
-    "ok": 8,
+    "ok": 7,
     "missing_time": 0,
     "bad_time": 3,
     "permanent": 1,
-    "skippedHistory": 454,
+    "skippedHistory": 455,
     "enrichCandidates": 2,
     "enriched": 2,
     "pageMissed": 0,
@@ -17,10 +17,10 @@
     "actinfo": 2,
     "prefetchFailed": 0,
     "archived": 562,
-    "refreshed": 11,
-    "added": 3,
+    "refreshed": 10,
+    "added": 0,
     "updated": 0,
-    "history": 551,
+    "history": 554,
     "ephemeral": 0
   },
   "events": [

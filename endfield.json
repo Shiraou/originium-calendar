@@ -1,9 +1,9 @@
 {
-  "fetchedAt": "2026-12-23T09:50:44.338661+08:00",
+  "fetchedAt": "2026-12-24T10:00:33.303312+08:00",
   "version": "version-9",
   "stats": {
     "total": 220,
-    "ok": 68,
+    "ok": 64,
     "missing_time": 0,
     "bad_time": 0,
     "permanent": 44,
@@ -11,12 +11,12 @@
     "rollingEnd": 1,
     "point": 12,
     "startUnknown": 1,
-    "skippedHistory": 152,
+    "skippedHistory": 156,
     "archived": 220,
-    "refreshed": 68,
+    "refreshed": 64,
     "added": 0,
-    "updated": 3,
-    "history": 152,
+    "updated": 7,
+    "history": 156,
     "ephemeral": 0
   },
   "events": [
@@ -2477,7 +2477,7 @@
       "startDate": "2026-10-15",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "六星概率提升为玉中身（双手剑）。其余可出现的六星为昔日精品、楔子、J.E.T.、骑士精神、破碎君王、显赫声名。",
       "url": "https://ef-cal.mogujun.icu/assets/events/pool-jade.webp"
     },
@@ -2943,7 +2943,7 @@
       "startDate": "2026-11-25",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "小刻特许寻访同期开放。累计签到可获得漫野探奇寻访凭证 ×5 等奖励。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-ceobe-signin.webp"
     },
@@ -2958,7 +2958,7 @@
       "startDate": "2026-11-25",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "使用包含小刻的固定队伍完成试用，可领取嵌晶玉 ×100、武库防具箱及存续的痕迹。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-ceobe-trial.webp"
     },
@@ -2973,7 +2973,7 @@
       "startDate": "2026-11-25",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "在武陵旧水坝完成指定任务，可领取嵌晶玉 ×1200、存续的痕迹。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-fungi-intro.webp"
     },
@@ -3003,7 +3003,7 @@
       "startDate": "2026-11-25",
       "endDate": "2026-12-23",
       "permanent": false,
-      "status": "live",
+      "status": "ended",
       "note": "六星概率提升为小刻。其余可出现的六星为明河、祀、余烬、黎风、艾尔黛拉、别礼、骏卫。同期开放「漫野探奇」签到和小刻作战演练。签到累计可获得漫野探奇寻访凭证 ×5，集成配额交易另可特惠兑换至多 ×5。完成试用可获得嵌晶玉 ×100、武库防具箱及存续的痕迹等奖励。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-pool-ceobe.webp"
     },
@@ -3044,9 +3044,9 @@
       "title": "「恣游申领」",
       "category": "arsenal",
       "start": "2026-11-25 12:00:00",
-      "end": "2027-01-22 09:50:00",
+      "end": "2027-01-23 10:00:00",
       "startDate": "2026-11-25",
-      "endDate": "2027-01-22",
+      "endDate": "2027-01-23",
       "permanent": false,
       "status": "live",
       "note": "六星概率提升为甜美交易（长柄武器）。其余可出现的六星为扶摇、骁勇、J.E.T.、爆破单元、楔子、昔日精品。",
@@ -3319,7 +3319,7 @@
       "startDate": "2026-12-23",
       "endDate": "2027-01-07",
       "permanent": false,
-      "status": "upcoming",
+      "status": "live",
       "note": "前往网页分拣传送带上的礼盒，体验不同关卡可领取嵌晶玉 ×300、折金票。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-gift-sorting.webp"
     },
