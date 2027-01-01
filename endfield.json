@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-31T10:00:10.744869+08:00",
+  "fetchedAt": "2027-01-01T10:17:32.733753+08:00",
   "version": "version-10",
   "stats": {
     "total": 226,
@@ -15,7 +15,7 @@
     "archived": 226,
     "refreshed": 62,
     "added": 0,
-    "updated": 4,
+    "updated": 3,
     "history": 164,
     "ephemeral": 0
   },
@@ -3364,7 +3364,7 @@
       "startDate": "2026-12-31",
       "endDate": "2027-01-07",
       "permanent": false,
-      "status": "upcoming",
+      "status": "live",
       "note": "完成主线任务「第一章 - 进程Ⅰ - 基地解围」后，每日登录游戏即可领取签到奖励。累计签到 3 天可领取基础寻访凭证 ×2、嵌晶玉 ×500 等奖励。",
       "url": "https://ef-cal.mogujun.icu/assets/events/mushroom-next-version-warmup.webp"
     },
@@ -3375,9 +3375,9 @@
       "title": "「引航申领」",
       "category": "arsenal",
       "start": "2027-01-07 12:00:00",
-      "end": "2027-01-30 10:00:00",
+      "end": "2027-01-31 10:17:00",
       "startDate": "2027-01-07",
-      "endDate": "2027-01-30",
+      "endDate": "2027-01-31",
       "permanent": false,
       "status": "upcoming",
       "note": "六星武器「赤红道标」获取概率提升。截止至从「罗德岛的血脉」起算，第 3 次特许寻访结束时。",
@@ -3450,9 +3450,9 @@
       "title": "「粲然申领」",
       "category": "arsenal",
       "start": "2027-01-28 12:00:00",
-      "end": "2027-01-30 10:00:00",
+      "end": "2027-01-31 10:17:00",
       "startDate": "2027-01-28",
-      "endDate": "2027-01-30",
+      "endDate": "2027-01-31",
       "permanent": false,
       "status": "upcoming",
       "note": "六星武器「惊雷」获取概率提升。截止至从「金绒花的传唱」起算，第 3 次特许寻访结束时。",
