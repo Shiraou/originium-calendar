@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2027-01-01T10:17:31.368808+08:00",
+  "fetchedAt": "2027-01-02T10:18:11.926887+08:00",
   "version": "至 2028-01-15",
   "stats": {
     "total": 465,
@@ -8,7 +8,7 @@
     "bad_time": 3,
     "permanent": 1,
     "skippedHistory": 456,
-    "enrichCandidates": 1,
+    "enrichCandidates": 0,
     "enriched": 1,
     "pageMissed": 0,
     "enrichFromCache": 1,
